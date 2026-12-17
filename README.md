@@ -39,6 +39,14 @@ is required for local development.
 Create an account at `/sign-up`, or explore the synthetic data preview at `/demo`
 (no account required, fictional records only).
 
+Once you have finished sessions, `/history` lists and filters them with a local-timezone
+calendar, and `/progress` shows estimated 1RM trends, working-set volume, session
+frequency, personal records and the observational context explorer. Completed workouts
+can be edited from their detail page; deleting a workout cascades its exercises, sets
+and attached check-in. The explorer reports sample sizes, missing/excluded counts and
+caveats, hides differences until both groups have at least 3 observations, and treats
+every result as descriptive rather than causal.
+
 ### Configuration
 
 Copy `.env.example` to `.env` if you want to override defaults:
@@ -106,8 +114,10 @@ npm run build
 ```
 
 Tests run against an in-memory PGlite database with the committed migrations applied.
-The existing analytics guardrail tests (Epley e1RM eligibility, one observation per
-workout, sample-size gating, missing-context handling) remain in place.
+The original analytics guardrail tests (Epley e1RM eligibility, one observation per
+workout, sample-size gating, missing-context handling) remain in place, alongside
+integration tests for auth isolation, routines, workout autosave, check-ins, completed
+workout editing/deletion and the analytics/context explorer engine.
 
 ## License
 

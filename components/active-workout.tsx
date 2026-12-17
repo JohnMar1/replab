@@ -756,14 +756,18 @@ export function ActiveWorkout({
   units,
   exerciseOptions,
   autoOpenCheckIn = false,
+  mode = "active",
 }: {
   workout: WorkoutDetail;
   initialCheckIn: CheckInDTO | null;
   units: Units;
   exerciseOptions: ExercisePickerOption[];
   autoOpenCheckIn?: boolean;
+  mode?: "active" | "edit";
 }) {
   const workoutId = workout.id;
+  const isEditMode = mode === "edit";
+  const saveEndpoint = isEditMode ? `/api/workouts/${workoutId}/edit` : `/api/workouts/${workoutId}`;
   const [draft, setDraft] = useState<DraftWorkout>(() => draftFromWorkout(workout, units));
   const serialized = useMemo(() => serializeDraft(draft, units), [draft, units]);
 
@@ -790,6 +794,7 @@ export function ActiveWorkout({
   const [abandonAck, setAbandonAck] = useState(false);
   const [abandonBusy, setAbandonBusy] = useState(false);
   const [abandonError, setAbandonError] = useState<string | null>(null);
+  const [leavingEdit, setLeavingEdit] = useState(false);
 
   const restTimer = useRestTimer(workoutId);
 
@@ -876,7 +881,7 @@ export function ActiveWorkout({
 
     let response: Response;
     try {
-      response = await fetch(`/api/workouts/${workoutId}`, {
+      response = await fetch(saveEndpoint, {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -1029,8 +1034,9 @@ export function ActiveWorkout({
     }
   }, []);
 
-  // Elapsed session clock.
+  // Elapsed session clock (active sessions only).
   useEffect(() => {
+    if (isEditMode) return;
     const startedAt = new Date(workout.startAt).getTime();
     const update = () => {
       setElapsedSeconds(Math.max(0, Math.round((Date.now() - startedAt) / 1000)));
@@ -1041,7 +1047,7 @@ export function ActiveWorkout({
       window.clearTimeout(initial);
       window.clearInterval(interval);
     };
-  }, [workout.startAt]);
+  }, [isEditMode, workout.startAt]);
 
   // Autosave debounce whenever the serialized draft changes.
   useEffect(() => {
@@ -1296,7 +1302,7 @@ export function ActiveWorkout({
     }));
 
     const restSeconds = exercise.restSeconds.trim() === "" ? null : Number(exercise.restSeconds);
-    if (restSeconds !== null && Number.isFinite(restSeconds) && restSeconds > 0) {
+    if (!isEditMode && restSeconds !== null && Number.isFinite(restSeconds) && restSeconds > 0) {
       restTimer.start(restSeconds);
     }
   }
@@ -1327,9 +1333,11 @@ export function ActiveWorkout({
         return;
       }
       const latest = data.workout;
-      if (latest.status !== "active") {
+      const expectedStatus = isEditMode ? "completed" : "active";
+      if (latest.status !== expectedStatus) {
         markConflict(null);
-        router.refresh();
+        if (isEditMode) router.push(`/workouts/${workoutId}`);
+        else router.refresh();
         return;
       }
       const nextDraft = draftFromWorkout(latest, units);
@@ -1349,6 +1357,17 @@ export function ActiveWorkout({
     } finally {
       setResolvingConflict(false);
     }
+  }
+
+  async function handleDoneEditing() {
+    if (leavingEdit) return;
+    setLeavingEdit(true);
+    const outcome = await flushSave();
+    if (!outcome.ok) {
+      setLeavingEdit(false);
+      return;
+    }
+    router.push(`/workouts/${workoutId}?edited=1`);
   }
 
   async function handleFinish() {
@@ -1489,7 +1508,7 @@ export function ActiveWorkout({
         <div className="min-w-0 flex-1">
           <p className="eyebrow flex items-center gap-2">
             <Timer aria-hidden="true" className="size-3.5" />
-            Active workout
+            {isEditMode ? "Edit completed workout" : "Active workout"}
           </p>
           <label className="mt-1.5 block">
             <span className="sr-only">Workout title</span>
@@ -1505,7 +1524,12 @@ export function ActiveWorkout({
             />
           </label>
           <p className="mt-1.5 text-sm text-muted">
-            Started {formatDateTime(workout.startAt, workout.timezone)} · {formatSeconds(elapsedSeconds)} elapsed
+            Started {formatDateTime(workout.startAt, workout.timezone)}
+            {isEditMode
+              ? workout.endAt
+                ? ` · Finished ${formatDateTime(workout.endAt, workout.timezone)}`
+                : ""
+              : ` · ${formatSeconds(elapsedSeconds)} elapsed`}
             {workout.planSnapshot?.routineTitle
               ? ` · Planned from “${workout.planSnapshot.routineTitle}”`
               : ""}
@@ -1518,18 +1542,29 @@ export function ActiveWorkout({
             initialCheckIn={initialCheckIn}
             autoOpen={autoOpenCheckIn}
           />
-          <Button
-            type="button"
-            variant="primary"
-            onClick={() => {
-              setFinishError(null);
-              setFinishOpen(true);
-            }}
-            disabled={conflict !== null}
-          >
-            <Flag aria-hidden="true" className="size-4" />
-            Finish workout
-          </Button>
+          {isEditMode ? (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => void handleDoneEditing()}
+              disabled={leavingEdit}
+            >
+              {leavingEdit ? <Spinner label="Saving changes" className="text-muted" /> : "Back to workout"}
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="primary"
+              onClick={() => {
+                setFinishError(null);
+                setFinishOpen(true);
+              }}
+              disabled={conflict !== null}
+            >
+              <Flag aria-hidden="true" className="size-4" />
+              Finish workout
+            </Button>
+          )}
         </div>
       </div>
 
@@ -1576,8 +1611,16 @@ export function ActiveWorkout({
         </span>
       </div>
 
+      {isEditMode ? (
+        <p className="mt-3 text-xs leading-relaxed text-muted">
+          Changes save automatically to this finished session. Personal records, trends and context
+          comparisons recompute from the saved values; warm-up, drop and failure sets remain classified
+          separately. Use “Done editing” to save any pending change and review the session.
+        </p>
+      ) : null}
+
       {/* Rest timer */}
-      {restTimer.active && !restTimer.isComplete && restTimer.remaining !== null ? (
+      {!isEditMode && restTimer.active && !restTimer.isComplete && restTimer.remaining !== null ? (
         <div className="mt-3">
           <RestTimerBar
             remaining={restTimer.remaining}
@@ -1587,7 +1630,7 @@ export function ActiveWorkout({
             onClear={restTimer.clear}
           />
         </div>
-      ) : restTimer.active && restTimer.isComplete ? (
+      ) : !isEditMode && restTimer.active && restTimer.isComplete ? (
         <div className="mt-3">
           <RestTimerBar
             remaining={0}
@@ -1670,32 +1713,46 @@ export function ActiveWorkout({
 
       {/* Footer actions */}
       <div className="mt-8 flex flex-wrap items-center gap-2 border-t border-line pt-5">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="text-danger hover:bg-danger/10"
-          onClick={() => {
-            setAbandonAck(false);
-            setAbandonError(null);
-            setAbandonOpen(true);
-          }}
-        >
-          Abandon workout
-        </Button>
-        <Button
-          type="button"
-          variant="primary"
-          className="ml-auto"
-          onClick={() => {
-            setFinishError(null);
-            setFinishOpen(true);
-          }}
-          disabled={conflict !== null}
-        >
-          <Flag aria-hidden="true" className="size-4" />
-          Finish workout
-        </Button>
+        {isEditMode ? (
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            onClick={() => void handleDoneEditing()}
+            disabled={leavingEdit}
+          >
+            {leavingEdit ? <Spinner label="Saving changes" className="text-accent-ink" /> : "Done editing"}
+          </Button>
+        ) : (
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="text-danger hover:bg-danger/10"
+              onClick={() => {
+                setAbandonAck(false);
+                setAbandonError(null);
+                setAbandonOpen(true);
+              }}
+            >
+              Abandon workout
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              className="ml-auto"
+              onClick={() => {
+                setFinishError(null);
+                setFinishOpen(true);
+              }}
+              disabled={conflict !== null}
+            >
+              <Flag aria-hidden="true" className="size-4" />
+              Finish workout
+            </Button>
+          </>
+        )}
       </div>
 
       {/* Exercise picker */}

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { AppDb } from "../db";
 import {
+  checkIns,
   exercises,
   workoutExercises,
   workoutSets,
@@ -404,19 +405,23 @@ interface ResolvedExercise {
 }
 
 /**
- * Saves the active workout draft with optimistic concurrency. `mutationId`
- * makes retries of the same request idempotent: repeating an already-applied
- * mutation returns the current state without writing again.
+ * Saves a full workout draft with optimistic concurrency. Used for active
+ * autosave (`mode: "active"`) and deliberate edits to completed sessions
+ * (`mode: "completed"`). `mutationId` makes retries of the same request
+ * idempotent: repeating an already-applied mutation returns the current state
+ * without writing again.
  */
-export async function syncWorkout(
+async function saveWorkoutState(
   db: AppDb,
   userId: string,
   workoutId: string,
   rawInput: unknown,
+  mode: "active" | "completed",
 ): Promise<WorkoutMutationResult> {
   if (!isUuid(workoutId)) {
     return { ok: false, code: "not_found", error: "Workout not found." };
   }
+  const expectedStatus = mode === "active" ? "active" : "completed";
   const [current] = await db
     .select({ status: workouts.status })
     .from(workouts)
@@ -425,7 +430,17 @@ export async function syncWorkout(
   if (!current) {
     return { ok: false, code: "not_found", error: "Workout not found." };
   }
-  if (current.status !== "active") {
+  if (current.status !== expectedStatus) {
+    if (mode === "completed") {
+      return {
+        ok: false,
+        code: "validation",
+        error:
+          current.status === "abandoned"
+            ? "Abandoned workouts cannot be edited."
+            : "Finish the active workout before editing it here.",
+      };
+    }
     const workout = await getWorkoutDetail(db, userId, workoutId);
     if (!workout) return { ok: false, code: "not_found", error: "Workout not found." };
     return {
@@ -520,7 +535,9 @@ export async function syncWorkout(
       .where(and(eq(workouts.id, workoutId), eq(workouts.userId, userId)))
       .limit(1);
     if (!row) return { kind: "not_found" as const };
-    if (row.status !== "active") return { kind: "not_active" as const };
+    if (row.status !== expectedStatus) {
+      return { kind: mode === "active" ? ("not_active" as const) : ("not_editable" as const) };
+    }
     if (row.lastMutationId === input.mutationId) {
       // Idempotent retry of a request that already succeeded.
       return { kind: "ok" as const };
@@ -540,7 +557,7 @@ export async function syncWorkout(
         and(
           eq(workouts.id, workoutId),
           eq(workouts.userId, userId),
-          eq(workouts.status, "active"),
+          eq(workouts.status, expectedStatus),
           eq(workouts.version, input.version),
         ),
       )
@@ -593,6 +610,13 @@ export async function syncWorkout(
   if (outcome.kind === "not_found") {
     return { ok: false, code: "not_found", error: "Workout not found." };
   }
+  if (outcome.kind === "not_editable") {
+    return {
+      ok: false,
+      code: "validation",
+      error: "Only completed workouts can be edited here.",
+    };
+  }
   const workout = await getWorkoutDetail(db, userId, workoutId);
   if (!workout) return { ok: false, code: "not_found", error: "Workout not found." };
   if (outcome.kind === "not_active") {
@@ -609,6 +633,52 @@ export async function syncWorkout(
     error: "This workout was updated in another session. Reload the latest saved version.",
     workout,
   };
+}
+
+/** Autosave endpoint semantics: only active workouts accept draft sync. */
+export async function syncWorkout(
+  db: AppDb,
+  userId: string,
+  workoutId: string,
+  rawInput: unknown,
+): Promise<WorkoutMutationResult> {
+  return saveWorkoutState(db, userId, workoutId, rawInput, "active");
+}
+
+/** Deliberate edits to a finished workout; derived analytics recompute from saved rows. */
+export async function editCompletedWorkout(
+  db: AppDb,
+  userId: string,
+  workoutId: string,
+  rawInput: unknown,
+): Promise<WorkoutMutationResult> {
+  return saveWorkoutState(db, userId, workoutId, rawInput, "completed");
+}
+
+/** Permanently deletes an owned workout, its exercises/sets and any attached check-in. */
+export async function deleteWorkout(
+  db: AppDb,
+  userId: string,
+  workoutId: string,
+): Promise<boolean> {
+  if (!isUuid(workoutId)) return false;
+  return db.transaction(async (tx) => {
+    const tdb = tx as unknown as AppDb;
+    const [owned] = await tdb
+      .select({ id: workouts.id })
+      .from(workouts)
+      .where(and(eq(workouts.id, workoutId), eq(workouts.userId, userId)))
+      .limit(1);
+    if (!owned) return false;
+    await tdb
+      .delete(checkIns)
+      .where(and(eq(checkIns.userId, userId), eq(checkIns.workoutId, workoutId)));
+    const deleted = await tdb
+      .delete(workouts)
+      .where(and(eq(workouts.id, workoutId), eq(workouts.userId, userId)))
+      .returning({ id: workouts.id });
+    return deleted.length > 0;
+  });
 }
 
 export type { WorkoutExerciseInput, WorkoutSetInput };

@@ -13,6 +13,7 @@ import {
 import { ActiveWorkout, type ExercisePickerOption } from "@/components/active-workout";
 import { CheckInControl } from "@/components/check-in-control";
 import { CheckInSummary } from "@/components/check-in-summary";
+import { DeleteWorkoutButton } from "@/components/delete-workout-button";
 import { PageHeader } from "@/components/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth/session";
@@ -123,7 +124,7 @@ export default async function WorkoutPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ checkin?: string; finished?: string; abandoned?: string }>;
+  searchParams: Promise<{ checkin?: string; finished?: string; abandoned?: string; edited?: string }>;
 }) {
   const user = await requireUser();
   const { id } = await params;
@@ -216,6 +217,15 @@ export default async function WorkoutPage({
           <span>Workout finished and saved to your history.</span>
         </p>
       ) : null}
+      {query.edited === "1" ? (
+        <p
+          role="status"
+          className="mb-5 flex items-start gap-2 rounded-lg border border-accent/35 bg-accent-soft px-3.5 py-3 text-sm text-accent"
+        >
+          <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <span>Changes saved. Personal records and analytics now use the updated values.</span>
+        </p>
+      ) : null}
 
       <PageHeader
         eyebrow="Completed workout"
@@ -226,6 +236,9 @@ export default async function WorkoutPage({
         actions={
           <>
             <CheckInControl workoutId={workout.id} initialCheckIn={checkIn} />
+            <Link href={`/workouts/${workout.id}/edit`} className={buttonVariants({ variant: "secondary" })}>
+              Edit workout
+            </Link>
             <Link href="/train" className={buttonVariants({ variant: "primary" })}>
               Back to routines <ArrowRight aria-hidden="true" className="size-4" />
             </Link>
@@ -283,6 +296,13 @@ export default async function WorkoutPage({
       </section>
 
       <WorkoutLogSummary workout={workout} units={units} />
+
+      <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
+        <Link href="/history" className={buttonVariants({ variant: "ghost", size: "sm" })}>
+          Back to history
+        </Link>
+        <DeleteWorkoutButton workoutId={workout.id} title={workout.title} />
+      </div>
     </div>
   );
 }

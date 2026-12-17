@@ -136,7 +136,7 @@ What exists today:
   are upserted per workout (`PUT/DELETE /api/workouts/[id]/check-in`), record
   `optional_context` consent, and mark late entries `retrospective`.
 
-### M4 — History, PRs, analytics and context explorer
+### M4 - History, PRs, analytics and context explorer (done)
 
 - History: list/calendar, filters, workout detail, edit, delete.
 - Personal records per exercise and comparable load convention; best working set.
@@ -150,6 +150,16 @@ What exists today:
 - Acceptance: analytics tests for e1RM, volume, warmups excluded, unsupported
   metrics, n-gating, missingness, grouping, dates/timezones; demo contains no
   user data; responsive chart with table alternative.
+- Notes: completed workouts can be edited through `PATCH /api/workouts/[id]/edit`
+  (optimistic version + idempotent mutation id, snapshots preserved) and deleted
+  with cascade cleanup via `DELETE /api/workouts/[id]`. History filters by text,
+  status and local month and renders a local-timezone calendar grid. Progress
+  exercises are grouped by `exercise|metric|convention` so load conventions are
+  never compared silently; each session yields at most one context observation.
+  `lib/analytics/context.ts` computes all 11 factors, filters, missing/excluded
+  counts, group statistics and caveats; unsupported outcomes and conventions
+  report why instead of estimating. Sample (`source: "sample"`) and real logs
+  stay separate.
 
 ### M5 — Observational experiments
 
