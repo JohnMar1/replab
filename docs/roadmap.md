@@ -101,7 +101,7 @@ What exists today:
   auth helpers covered by tests; `npm test`, `npm run lint`, `npm run typecheck`,
   and `npm run build` pass.
 
-### M2 — Exercise library and routine builder
+### M2 — Exercise library and routine builder (done)
 
 - Seed the built-in catalog (migration/seed with stable ids, metric type, load
   convention, equipment, primary/secondary muscles).
