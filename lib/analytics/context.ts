@@ -524,7 +524,7 @@ export interface ContextExplorerResult {
   caveats: string[];
 }
 
-const EXCLUSION_LABELS: Record<string, string> = {
+export const EXPLORER_EXCLUSION_LABELS: Record<string, string> = {
   routine_filter: "Excluded by routine filter",
   position_filter: "Excluded by logged-position filter",
   no_working_sets: "No completed working sets",
@@ -699,7 +699,7 @@ export function buildContextExplorer(
       dateKey: localDateKey(workout.startAt, workout.timezone),
       timezone: workout.timezone,
       reason,
-      reasonLabel: EXCLUSION_LABELS[reason] ?? reason,
+      reasonLabel: EXPLORER_EXCLUSION_LABELS[reason] ?? reason,
     });
   }
 
@@ -863,7 +863,7 @@ export function buildContextExplorer(
     excludedWorkouts: excludedRows.length,
     excludedReasons: [...reasonCounts.entries()].map(([reason, count]) => ({
       reason,
-      label: EXCLUSION_LABELS[reason] ?? reason,
+      label: EXPLORER_EXCLUSION_LABELS[reason] ?? reason,
       count,
     })),
     groups,

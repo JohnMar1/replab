@@ -47,6 +47,17 @@ and attached check-in. The explorer reports sample sizes, missing/excluded count
 caveats, hides differences until both groups have at least 3 observations, and treats
 every result as descriptive rather than causal.
 
+`/experiments` lets you register an observational question over an exercise,
+context factor, outcome, optional filters, target observation count and date
+window. Criteria are versioned: editing functional criteria adds an immutable
+criteria snapshot and recomputes observation membership for the new version,
+while title/question edits keep the current version. Each completed workout is
+recorded with its inclusion status and exclusion reason, and results reuse the
+same small-sample gating (<3 insufficient, 3–7 exploratory, 8+ descriptive) as
+the explorer. Experiments can be archived, restored or repeated as a new
+experiment; retrospective and prospective date windows are labelled and results
+never claim causation.
+
 ### Configuration
 
 Copy `.env.example` to `.env` if you want to override defaults:
@@ -81,6 +92,7 @@ components/         UI primitives and feature components
 lib/workouts/       pure workout domain logic (reused)
 lib/exercises/      built-in exercise catalog (reused)
 lib/analytics/      pure analytics functions and sample-size guardrails (reused)
+lib/experiments/    observational experiment criteria, evaluation and persistence
 lib/db/             Drizzle schema, connection (PGlite/pg), migrations runner
 lib/auth/           session helpers and ownership boundaries
 lib/validation/     Zod schemas for server actions
@@ -117,7 +129,9 @@ Tests run against an in-memory PGlite database with the committed migrations app
 The original analytics guardrail tests (Epley e1RM eligibility, one observation per
 workout, sample-size gating, missing-context handling) remain in place, alongside
 integration tests for auth isolation, routines, workout autosave, check-ins, completed
-workout editing/deletion and the analytics/context explorer engine.
+workout editing/deletion, the analytics/context explorer engine and observational
+experiments (timing labels, criteria versioning, membership traceability, sample-size
+gating, archive/repeat and ownership isolation).
 
 ## License
 

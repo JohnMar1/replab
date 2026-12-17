@@ -161,7 +161,7 @@ What exists today:
   report why instead of estimating. Sample (`source: "sample"`) and real logs
   stay separate.
 
-### M5 — Observational experiments
+### M5 — Observational experiments (done)
 
 - Create experiment (question, factor, categories, exercise, outcome, filters,
   target N, date range); versioned criteria history; retrospective vs prospective
@@ -170,6 +170,26 @@ What exists today:
   results reuse `compareGroups`; archive and repeat with new criteria.
 - Acceptance: version changes recorded; inclusion/exclusion traceable; small
   samples show honest insufficient/exploratory status; no causal claims.
+- Notes: `/experiments` lists active and archived experiments and `/experiments/new`
+  (or `?from=<id>` to repeat) registers criteria as version 1. Functional criteria
+  changes create a new immutable `experimentVersions` snapshot and recompute
+  membership rows for that version only; metadata-only edits of title or question
+  keep the current version. Each criteria snapshot stores the factor's two
+  categories, exercise metric/convention, filters, target N, date window and
+  timezone. Date windows are labelled from the saved criteria's local registration
+  date: past windows are retrospective, future windows prospective and
+  overlapping/open windows mixed. Evaluation reuses `buildContextExplorer` and
+  `compareGroups` from `lib/analytics`, so warm-ups stay excluded, missing context
+  stays unknown, one completed workout contributes at most one observation, and
+  the <3 / 3–7 / 8+ thresholds are preserved. Every completed workout is recorded
+  in `experimentObservations` with `included`, an exclusion reason (outside date
+  range, exercise not logged, missing context, filter mismatch, outcome
+  unavailable/unsupported) and the criteria version; the detail page shows
+  group medians/IQR, differences only when both groups reach n≥3, caveats and a
+  traceable membership table. Experiments can be archived/restored and repeated
+  as a separate version 1; the REST API exposes `GET/POST /api/experiments`,
+  `GET/PATCH/DELETE /api/experiments/[id]` and
+  `GET /api/experiments/[id]/results` with per-user ownership.
 
 ### M6 — Privacy, settings and release readiness
 
