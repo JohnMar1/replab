@@ -2,25 +2,113 @@
 
 Track your training. Understand your performance.
 
-RepLab is a mobile-first strength training tracker in development. This repository contains the [draft product and engineering specification](docs/spec.md) and a working, browser-only demo with fictional training data.
+RepLab is an independent, mobile-first strength-training tracker and personal performance
+explorer. It connects workout performance to optional training context (sleep, energy,
+meal timing, caffeine, stress, soreness and more) using transparent, descriptive
+comparisons — never causal claims.
 
-## Run locally
+This repository contains the production MVP built from
+[`docs/spec.md`](docs/spec.md). Implementation progress and acceptance criteria are
+tracked in [`docs/roadmap.md`](docs/roadmap.md).
 
-Requires Node.js 20+ and npm. The demo has no external dependencies.
+## Stack
+
+- **Next.js 16** (App Router, React 19, TypeScript strict)
+- **Tailwind CSS v4** design tokens with dark and light themes
+- **PostgreSQL + Drizzle ORM** with committed SQL migrations (`drizzle/`)
+- **PGlite** for zero-infrastructure local development and tests (same PostgreSQL dialect)
+- **Better Auth** (email + password, database-backed sessions, HttpOnly cookies)
+- **Zod** validation, **Vitest** tests, **Recharts** charts
+- Pure domain and analytics modules in `lib/workouts`, `lib/exercises`,
+  `lib/analytics` reused from the original proof of concept
+
+## Quick start
+
+Requires Node.js 20.12+ and npm.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open http://localhost:3000. Use **Train** to start a starter routine or an empty session, try the optional check-in, and complete sets. The demo saves drafts and workouts in this browser. Use **History** to review finished sessions and **Progress** to compare estimated 1RM by sleep, energy, or caffeine. **Demo settings** clears your demo entries.
+`npm run dev` applies pending database migrations and starts the app at
+http://localhost:3000. With no environment variables, RepLab stores data in an
+in-process PostgreSQL database under `.data/pglite` — no Docker or database server
+is required for local development.
 
-Use fictional values only. Sample workouts and local demo entries are shown together and labelled in History and in the comparison source table.
+Create an account at `/sign-up`, or explore the synthetic data preview at `/demo`
+(no account required, fictional records only).
+
+### Configuration
+
+Copy `.env.example` to `.env` if you want to override defaults:
+
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL connection string. When omitted, PGlite is used. |
+| `BETTER_AUTH_SECRET` | Secret for session signing. Required in production; a development-only fallback is used locally. |
+| `BETTER_AUTH_URL` | Public origin, e.g. `http://localhost:3000` (or `http://localhost:3001` if the port changes). |
+
+Never commit `.env` files or credentials.
+
+## Scripts
+
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Migrate the local database and start Next.js in development |
+| `npm run build` / `npm start` | Production build and serve |
+| `npm test` | Run Vitest unit and integration tests |
+| `npm run test:watch` | Run tests in watch mode |
+| `npm run lint` | ESLint (Next.js core web vitals + TypeScript rules) |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm run db:generate` | Generate a new SQL migration from schema changes |
+| `npm run db:migrate` | Apply pending migrations with PGlite or `DATABASE_URL` |
+| `npm run dev:legacy` | Run the original zero-dependency static demo in `demo/` |
+
+## Project layout
+
+```text
+app/                routes, server actions, pages and API handlers
+components/         UI primitives and feature components
+lib/workouts/       pure workout domain logic (reused)
+lib/exercises/      built-in exercise catalog (reused)
+lib/analytics/      pure analytics functions and sample-size guardrails (reused)
+lib/db/             Drizzle schema, connection (PGlite/pg), migrations runner
+lib/auth/           session helpers and ownership boundaries
+lib/validation/     Zod schemas for server actions
+fixtures/           synthetic demo workouts only
+drizzle/            committed SQL migrations
+scripts/            migration CLI
+tests/              Vitest unit and integration tests
+docs/               specification and implementation roadmap
+demo/               legacy static proof-of-concept demo (retired at parity)
+```
+
+## Security and data model notes
+
+- Every application table is scoped to the authenticated user; repository and action
+  code validates the session server-side and filters by owner id.
+- Workouts capture an immutable exercise snapshot so catalog edits never rewrite
+  recorded history.
+- At most one active workout per user is enforced by a partial unique index.
+- At most one check-in per workout is enforced by a unique index; `null` context
+  fields mean unknown and are never treated as zero.
+- Synthetic sample records keep the `sample-` identifier prefix and are never written
+  to user-owned tables.
+
+## Testing
 
 ```sh
 npm test
+npm run lint
+npm run typecheck
+npm run build
 ```
 
-The tests cover routine snapshots, metric validation, estimated 1RM and observational grouping. The demo uses a small npm-driven Node server and browser modules. The proposed Next.js application, auth, database, observational experiments, export and production deployment remain part of the MVP roadmap.
+Tests run against an in-memory PGlite database with the committed migrations applied.
+The existing analytics guardrail tests (Epley e1RM eligibility, one observation per
+workout, sample-size gating, missing-context handling) remain in place.
 
-The license is pending confirmation.
+## License
+
+The license is pending confirmation and has not been selected yet.

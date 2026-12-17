@@ -1,5 +1,17 @@
-/.replab-git/
+# dependencies
 /node_modules/
+
+# builds
 /.next/
+/out/
+next-env.d.ts
+*.tsbuildinfo
+
+# local data and secrets
+/.replab-git/
+/.data/
 .env*
 !.env.example
+/coverage/
+/test-results/
+/playwright-report/

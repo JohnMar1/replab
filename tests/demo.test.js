@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { catalog, starterRoutine } from "../lib/exercises/catalog.js";
 import { optionalNumber, startWorkout, validSet } from "../lib/workouts/workout.js";

@@ -1,0 +1,167 @@
+# RepLab Implementation Roadmap
+
+**Status date:** 2026-12-17  
+**Source of truth:** [`docs/spec.md`](./spec.md) (v0.1 draft)
+
+This document records the audit of the existing proof of concept, the architectural
+decisions taken to build the MVP, and the milestones with acceptance criteria.
+
+## 1. Audit of the existing repository
+
+What exists today:
+
+- `lib/workouts/workout.js` — pure domain helpers (`startWorkout`, `emptySet`,
+  `workoutExercise`, `optionalNumber`, `validSet`). Reused as-is by the new app.
+- `lib/exercises/catalog.js` — four built-in exercises and one starter routine.
+- `lib/analytics/metrics.js` — Epley e1RM, `exerciseObservations`, `quantile`,
+  `compareGroups` with sample-size gating (n < 3 insufficient, 3–7 exploratory,
+  8+ descriptive). Reused as-is by the new app.
+- `fixtures/workouts.js` — twelve synthetic sessions with fictional context.
+- `demo/` — browser-only vanilla JS demo with `localStorage`, a dependency-free
+  Node static server, and four tabs (Today, Train, History, Progress).
+- `tests/demo.test.js` — five tests covering the domain and analytics guardrails.
+- `docs/spec.md` — full product and engineering specification.
+
+### Spec coverage matrix
+
+| Spec area | Status before rebuild | Notes |
+| --- | --- | --- |
+| Accounts, auth, user isolation | Missing | No server, no persistence beyond one browser |
+| Exercise library | Partial | 4 static exercises; no custom exercises, muscles, aliases, or DB |
+| Routines | Partial | One hard-coded starter routine; no builder, edit, duplicate, archive |
+| Workout logging | Partial | Demo-only draft, load/reps/type only; no RPE, notes, drop/failure, rest timer, versioning |
+| Pre-workout context | Partial | Sleep, energy, meal timing, caffeine only; no expanded fields, consent, standalone check-in |
+| History & personal records | Partial | Read-only demo list; no detail view, editing, search, PRs |
+| Performance analytics | Partial | e1RM chart + 3-factor comparison only; no filters, no volume, no date ranges |
+| Context explorer | Partial | Median/IQR + missing count exist in analytics; UI lacks filters and caveats detail |
+| Observational experiments | Missing | Not implemented |
+| Public demo (synthetic) | Partial | Legacy static demo only; sample data separated by id prefix |
+| Export & account deletion | Missing | Not implemented |
+| Privacy & consent | Missing | Not implemented |
+| Mobile-first responsive UI | Partial | Legacy demo has responsive CSS, dark/light via media query |
+| Tests / CI | Partial | 5 unit tests; no integration, component, or E2E tests |
+
+## 2. Architectural decisions
+
+1. **Stack follows the spec:** Next.js App Router + React + TypeScript, Tailwind CSS
+   v4, Drizzle ORM + versioned SQL migrations, Better Auth (email + password,
+   database-backed sessions), Zod validation, Vitest, Recharts for charts.
+2. **PostgreSQL everywhere, zero-infra local development.** Production/self-hosting
+   uses PostgreSQL through `DATABASE_URL` (`pg`). When `DATABASE_URL` is not set,
+   the app runs the same PostgreSQL dialect in-process through PGlite
+   (`@electric-sql/pglite`) in `.data/pglite`. Both drivers share one Drizzle
+   schema and the same SQL migrations. Trade-off: PGlite is single-process and
+   intended for local development and tests, not for multi-instance production.
+3. **Auth library instead of custom auth.** Better Auth owns `users`, `sessions`,
+   `accounts`, and `verifications`. Application tables reference `users.id` with
+   `ON DELETE CASCADE`. Every application query filters by the authenticated
+   `userId`; repository functions never accept a user id from client input.
+4. **Reuse the existing pure domain/analytics modules.** `lib/workouts/workout.js`,
+   `lib/exercises/catalog.js`, `lib/analytics/metrics.js` and
+   `fixtures/workouts.js` stay canonical and are imported by the TypeScript app.
+   New server-side code wraps them; it does not fork their rules.
+5. **Synthetic data stays separate.** Built-in exercises have `ownerId = null`.
+   Synthetic sample workouts keep the `sample-` id prefix and are never written to
+   user-owned tables; they are only combined with real data in explicitly labelled
+   demo views/tables.
+6. **Observational statistics remain descriptive.** The existing thresholds
+   (<3 insufficient, 3–7 exploratory, 8+ descriptive), unknown-vs-zero handling,
+   one-observation-per-workout rule, and "no causal claims" copy are preserved.
+7. **Security defaults.** Passwords handled by Better Auth; sessions in HttpOnly,
+   SameSite cookies; server actions validate input with Zod and re-check session
+   and ownership; no secrets in the repository (`.env*` ignored, `.env.example`
+   provided). The license remains undecided pending approval.
+8. **Legacy demo.** `demo/` remains runnable via `npm run dev:legacy` during the
+   transition and is retired once the new app reaches feature parity.
+
+## 3. Milestones
+
+### M0 — Audit and roadmap (done)
+
+- Audit of existing code, spec coverage matrix, architecture decisions, milestones.
+- Acceptance: this document exists and is consistent with the repository.
+
+### M1 — Application foundation, schema, auth and isolation (done)
+
+- Next.js App Router project, TypeScript strict mode, Tailwind design system with
+  dark/light tokens, ESLint, Vitest, npm scripts.
+- Full MVP Drizzle schema and initial SQL migration: auth tables, profiles
+  (`users.timezone`, `users.units`), exercises, routines (+ exercises/sets),
+  workouts (+ exercises/sets), check-ins, experiments (+ versions, observations),
+  consents.
+- Dual PostgreSQL driver (PGlite by default, `pg` when `DATABASE_URL` is set) and a
+  migration runner (`npm run db:migrate`, also run before `npm run dev`).
+- Better Auth email/password sign-up, sign-in, sign-out; protected app shell with
+  Today/Train/History/Progress/Experiments navigation and mobile bottom bar;
+  polished public landing page; loading, empty and error states.
+- Session helpers (`requireUser`, `getOptionalUser`) and ownership test proving
+  user A cannot read or mutate user B's data.
+- Acceptance: fresh install runs migrations and starts; unauthenticated `/today`
+  redirects to `/sign-in`; sign-up/sign-in/sign-out work end to end; schema and
+  auth helpers covered by tests; `npm test`, `npm run lint`, `npm run typecheck`,
+  and `npm run build` pass.
+
+### M2 — Exercise library and routine builder
+
+- Seed the built-in catalog (migration/seed with stable ids, metric type, load
+  convention, equipment, primary/secondary muscles).
+- Exercise library page: search, muscle/equipment filter, custom exercise create
+  and archive; custom exercises private to their owner.
+- Routine builder: create/edit/duplicate/archive routine; add/reorder/remove
+  exercises; target sets with rep range, optional load, RPE and rest seconds.
+- Acceptance: routines persist per user; editing a routine never changes existing
+  workout snapshots; user B cannot read/edit/duplicate user A's routine or custom
+  exercise; validation rejects invalid targets; integration tests pass.
+
+### M3 — Workout logging and pre-workout context
+
+- Start from routine snapshot or empty session; add/remove/reorder exercises and
+  sets; log load/reps/RPE/set type/note; complete/uncomplete sets; validation by
+  exercise metric type; nonnegative numbers, unknown ≠ zero.
+- Autosave per change with optimistic `version` check and conflict/error state;
+  interrupted session recovery without duplication.
+- Finish (summary with unfinished sets) and abandon (explicit confirmation);
+  editing finished workouts recomputes derived metrics later.
+- Optional rest timer.
+- Check-in bottom sheet: core fields (sleep duration, energy, meal timing,
+  caffeine) + expandable fields (sleep quality, meal status, caffeine mg, stress,
+  hydration, soreness, notes, tags); skip any/all; edit later; explicit consent
+  copy. Unknown remains `null`.
+- Acceptance: logging, refresh recovery, finish, abandon, check-in partial/unknown
+  behavior covered by integration tests; user isolation tests.
+
+### M4 — History, PRs, analytics and context explorer
+
+- History: list/calendar, filters, workout detail, edit, delete.
+- Personal records per exercise and comparable load convention; best working set.
+- Progress: e1RM trend chart + accessible table, volume, session frequency.
+- Context explorer: exercise + factor selection (sleep duration/quality, energy,
+  meal timing/status, caffeine, stress, soreness, workout time, exercise position,
+  days since previous workout), filters (routine, position, rep range, RPE), group
+  statistics (n, median, IQR, difference), missing/excluded counts, caveats,
+  source table with sample/real labels; one observation per workout.
+- Public `/demo` using synthetic fixtures only, no account required.
+- Acceptance: analytics tests for e1RM, volume, warmups excluded, unsupported
+  metrics, n-gating, missingness, grouping, dates/timezones; demo contains no
+  user data; responsive chart with table alternative.
+
+### M5 — Observational experiments
+
+- Create experiment (question, factor, categories, exercise, outcome, filters,
+  target N, date range); versioned criteria history; retrospective vs prospective
+  label.
+- Observation membership with inclusion/exclusion reasons traceable to workouts;
+  results reuse `compareGroups`; archive and repeat with new criteria.
+- Acceptance: version changes recorded; inclusion/exclusion traceable; small
+  samples show honest insufficient/exploratory status; no causal claims.
+
+### M6 — Privacy, settings and release readiness
+
+- Settings: units (kg/lb), timezone, consent management, check-in deletion.
+- Export (versioned JSON/CSV) and account deletion with cascade; isolation tests.
+- Offline-friendly drafts, keyboard navigation, accessible charts, error toasts.
+- Playwright E2E for the critical flow (sign up → routine → workout → check-in →
+  finish → history → explorer → export/delete), Docker Compose + self-hosting docs,
+  README refresh, LICENSE left unselected pending approval.
+- Acceptance: E2E passes; export/deletion tested; no secrets or sensitive data in
+  Git/logs; build/lint/tests green.
