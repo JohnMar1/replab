@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>RepLab · Strength training log</title>
+  <link rel="stylesheet" href="/demo/styles.css">
+  <script type="module" src="/demo/app.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="#today"><span class="brand-mark" aria-hidden="true">▰</span> RepLab</a>
+      <nav aria-label="Main navigation">
+        <a href="#today">Today</a><a href="#train">Train</a><a href="#history">History</a><a href="#progress">Progress</a>
+      </nav>
+      <p class="side-footer">Demo workspace</p>
+    </aside>
+    <div class="workspace">
+      <header class="topbar"><span>Training workspace</span><button type="button" class="quiet" id="settings">Demo settings</button></header>
+      <main id="view" tabindex="-1"><p>Loading RepLab…</p></main>
+      <p class="save-warning" id="notice" role="status" hidden></p>
+    </div>
+  </div>
+  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+</body>
+</html>

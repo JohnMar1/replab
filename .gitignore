@@ -1,0 +1,5 @@
+/.replab-git/
+/node_modules/
+/.next/
+.env*
+!.env.example
