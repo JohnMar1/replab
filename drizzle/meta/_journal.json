@@ -8,6 +8,27 @@
       "when": 1797531463513,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797533257881,
+      "tag": "0001_workout_rest_seconds",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797533805082,
+      "tag": "0002_workout_autosave",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797534032653,
+      "tag": "0003_workout_set_targets",
+      "breakpoints": true
     }
   ]
 }

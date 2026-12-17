@@ -19,6 +19,7 @@ import type {
   MealStatus,
   SetType,
   Units,
+  WorkoutPlanSnapshot,
   WorkoutStatus,
 } from "../types";
 
@@ -191,13 +192,15 @@ export const workouts = pgTable(
     sourceRoutineId: text("source_routine_id").references(() => routines.id, { onDelete: "set null" }),
     title: text("title").notNull(),
     /** Historical snapshot of the routine plan at start time. */
-    planSnapshot: jsonb("plan_snapshot"),
+    planSnapshot: jsonb("plan_snapshot").$type<WorkoutPlanSnapshot | null>(),
     status: text("status").$type<WorkoutStatus>().default("active").notNull(),
     startAt: timestamp("start_at", { withTimezone: true }).defaultNow().notNull(),
     endAt: timestamp("end_at", { withTimezone: true }),
     timezone: text("timezone").default("UTC").notNull(),
     /** Optimistic concurrency token for autosave. */
     version: integer("version").default(1).notNull(),
+    /** Idempotency key of the last applied autosave mutation (for safe retries). */
+    lastMutationId: text("last_mutation_id"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -220,6 +223,8 @@ export const workoutExercises = pgTable(
     exerciseId: text("exercise_id").references(() => exercises.id, { onDelete: "set null" }),
     loggedPosition: integer("logged_position").notNull(),
     snapshot: jsonb("snapshot").$type<ExerciseSnapshot>().notNull(),
+    /** Routed rest interval copied from the routine plan; null for ad-hoc exercises. */
+    restSeconds: integer("rest_seconds"),
     notes: text("notes"),
     createdAt: createdAt(),
   },
@@ -239,6 +244,8 @@ export const workoutSets = pgTable(
     targetRepsMax: integer("target_reps_max"),
     targetLoadKg: doublePrecision("target_load_kg"),
     targetRpe: doublePrecision("target_rpe"),
+    targetDurationSeconds: integer("target_duration_seconds"),
+    targetDistanceM: doublePrecision("target_distance_m"),
     actualLoadKg: doublePrecision("actual_load_kg"),
     actualReps: integer("actual_reps"),
     actualRpe: doublePrecision("actual_rpe"),

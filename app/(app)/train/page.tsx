@@ -1,12 +1,25 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Archive, ArchiveRestore, BookOpen, Copy, Dumbbell, Pencil, Plus } from "lucide-react";
+import { and, eq } from "drizzle-orm";
+import {
+  Archive,
+  ArchiveRestore,
+  BookOpen,
+  CircleAlert,
+  Copy,
+  Dumbbell,
+  Pencil,
+  Play,
+  Plus,
+} from "lucide-react";
 import { duplicateRoutineAction, setRoutineArchivedAction } from "@/app/actions/routines";
+import { startWorkoutAction } from "@/app/actions/workouts";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
+import { workouts } from "@/lib/db/schema";
 import { listRoutines, type RoutineSummary } from "@/lib/routines/service";
 import { formatDate } from "@/lib/utils";
 
@@ -62,7 +75,14 @@ function RoutineCard({ routine, archived = false }: { routine: RoutineSummary; a
           </form>
         ) : (
           <>
-            <Link href={`/routines/${routine.id}`} className={buttonVariants({ variant: "primary", size: "sm" })}>
+            <form action={startWorkoutAction}>
+              <input type="hidden" name="routineId" value={routine.id} />
+              <Button type="submit" variant="primary" size="sm">
+                <Play aria-hidden="true" className="size-4" />
+                Start workout
+              </Button>
+            </form>
+            <Link href={`/routines/${routine.id}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
               <Pencil aria-hidden="true" className="size-4" />
               Edit
             </Link>
@@ -73,7 +93,7 @@ function RoutineCard({ routine, archived = false }: { routine: RoutineSummary; a
                 Duplicate
               </Button>
             </form>
-            <form action={setRoutineArchivedAction} className="ml-auto">
+            <form action={setRoutineArchivedAction}>
               <input type="hidden" name="routineId" value={routine.id} />
               <input type="hidden" name="archived" value="true" />
               <Button type="submit" variant="ghost" size="sm">
@@ -94,14 +114,19 @@ function RoutineCard({ routine, archived = false }: { routine: RoutineSummary; a
 export default async function TrainPage({
   searchParams,
 }: {
-  searchParams: Promise<{ saved?: string }>;
+  searchParams: Promise<{ saved?: string; error?: string }>;
 }) {
   const user = await requireUser();
-  const { saved } = await searchParams;
+  const { saved, error } = await searchParams;
   const db = getDb();
-  const [active, archived] = await Promise.all([
+  const [active, archived, [activeWorkout]] = await Promise.all([
     listRoutines(db, user.id),
     listRoutines(db, user.id, { archived: true }),
+    db
+      .select({ id: workouts.id, title: workouts.title })
+      .from(workouts)
+      .where(and(eq(workouts.userId, user.id), eq(workouts.status, "active")))
+      .limit(1),
   ]);
 
   return (
@@ -116,6 +141,12 @@ export default async function TrainPage({
               <BookOpen aria-hidden="true" className="size-4" />
               Exercise library
             </Link>
+            <form action={startWorkoutAction}>
+              <Button type="submit" variant="secondary">
+                <Play aria-hidden="true" className="size-4" />
+                Start empty session
+              </Button>
+            </form>
             <Link href="/routines/new" className={buttonVariants({ variant: "primary" })}>
               <Plus aria-hidden="true" className="size-4" />
               New routine
@@ -128,6 +159,34 @@ export default async function TrainPage({
         <p role="status" className="mb-5 rounded-lg border border-accent/35 bg-accent-soft px-3.5 py-2.5 text-sm text-accent">
           Routine saved.
         </p>
+      ) : null}
+
+      {error ? (
+        <p
+          role="alert"
+          className="mb-5 flex items-start gap-2 rounded-lg border border-danger/40 bg-danger/10 px-3.5 py-3 text-sm text-danger"
+        >
+          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <span>{error}</span>
+        </p>
+      ) : null}
+
+      {activeWorkout ? (
+        <section className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/35 bg-accent-soft px-4 py-3.5">
+          <div className="min-w-0">
+            <p className="eyebrow">Workout in progress</p>
+            <h2 className="mt-0.5 truncate text-base font-bold tracking-tight">{activeWorkout.title}</h2>
+            <p className="mt-0.5 text-xs text-muted">
+              Starting a routine or empty session now resumes this draft instead of creating a duplicate.
+            </p>
+          </div>
+          <Link
+            href={`/workouts/${activeWorkout.id}`}
+            className={buttonVariants({ variant: "primary", size: "sm" })}
+          >
+            Resume workout
+          </Link>
+        </section>
       ) : null}
 
       {active.length === 0 ? (

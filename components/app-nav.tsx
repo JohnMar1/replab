@@ -23,6 +23,7 @@ const primaryItems = [
 const settingsItem = { href: "/settings", label: "Settings", icon: Settings };
 
 function isActive(pathname: string, href: string) {
+  if (href === "/train" && pathname.startsWith("/workouts/")) return true;
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 

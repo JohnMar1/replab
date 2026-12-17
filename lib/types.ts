@@ -27,6 +27,33 @@ export interface ExerciseSnapshot {
   convention: LoadConvention | null;
 }
 
+/** Targets copied from a routine plan into a workout snapshot. */
+export interface PlanSetTarget {
+  setType: SetType;
+  targetRepsMin: number | null;
+  targetRepsMax: number | null;
+  targetLoadKg: number | null;
+  targetRpe: number | null;
+  targetDurationSeconds: number | null;
+  targetDistanceM: number | null;
+}
+
+export interface PlanExerciseSnapshot {
+  exerciseId: string;
+  snapshot: ExerciseSnapshot;
+  restSeconds: number | null;
+  notes: string | null;
+  sets: PlanSetTarget[];
+}
+
+/** Immutable historical snapshot of the routine plan at workout start. */
+export interface WorkoutPlanSnapshot {
+  sourceRoutineId: string | null;
+  routineTitle: string;
+  capturedAt: string;
+  exercises: PlanExerciseSnapshot[];
+}
+
 /** Context values as persisted. `null` always means unknown. */
 export interface CheckInFields {
   sleepHours: number | null;

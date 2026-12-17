@@ -113,7 +113,7 @@ What exists today:
   workout snapshots; user B cannot read/edit/duplicate user A's routine or custom
   exercise; validation rejects invalid targets; integration tests pass.
 
-### M3 — Workout logging and pre-workout context
+### M3 — Workout logging and pre-workout context (done)
 
 - Start from routine snapshot or empty session; add/remove/reorder exercises and
   sets; log load/reps/RPE/set type/note; complete/uncomplete sets; validation by
@@ -129,6 +129,12 @@ What exists today:
   copy. Unknown remains `null`.
 - Acceptance: logging, refresh recovery, finish, abandon, check-in partial/unknown
   behavior covered by integration tests; user isolation tests.
+- Notes: full-state autosave (`PATCH /api/workouts/[id]`) uses an optimistic
+  `version` plus an idempotent `mutationId` so retries after lost responses do not
+  duplicate writes; conflicts never overwrite silently and return the latest saved
+  workout. Completed workflows keep plan/exercise snapshots immutable. Check-ins
+  are upserted per workout (`PUT/DELETE /api/workouts/[id]/check-in`), record
+  `optional_context` consent, and mark late entries `retrospective`.
 
 ### M4 — History, PRs, analytics and context explorer
 

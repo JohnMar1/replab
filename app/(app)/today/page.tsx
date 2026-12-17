@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { and, count, desc, eq } from "drizzle-orm";
-import { ArrowRight, ChartNoAxesColumn, Dumbbell, History } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
+import { ArrowRight, ChartNoAxesColumn, Dumbbell, History, Plus } from "lucide-react";
+import { startWorkoutAction } from "@/app/actions/workouts";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { requireUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
@@ -63,9 +64,28 @@ export default async function TodayPage() {
               ? `Started ${formatDate(active.startAt, user.timezone)}. Your draft is saved — continue logging where you left off.`
               : "Start from one of your routines or open an empty session and add exercises as you go."}
           </p>
-          <Link href="/train" className={buttonVariants({ variant: "primary", size: "lg" })}>
-            {active ? "Resume workout" : "Go to Train"} <ArrowRight aria-hidden="true" className="size-4" />
-          </Link>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            {active ? (
+              <Link
+                href={`/workouts/${active.id}`}
+                className={buttonVariants({ variant: "primary", size: "lg" })}
+              >
+                Resume workout <ArrowRight aria-hidden="true" className="size-4" />
+              </Link>
+            ) : (
+              <>
+                <Link href="/train" className={buttonVariants({ variant: "primary", size: "lg" })}>
+                  Go to Train <ArrowRight aria-hidden="true" className="size-4" />
+                </Link>
+                <form action={startWorkoutAction}>
+                  <Button type="submit" variant="secondary" size="lg">
+                    <Plus aria-hidden="true" className="size-4" />
+                    Start empty session
+                  </Button>
+                </form>
+              </>
+            )}
+          </div>
         </div>
       </section>
 
@@ -86,8 +106,11 @@ export default async function TodayPage() {
             <>
               <h2 className="mt-2 text-lg font-bold tracking-tight">{latest.title}</h2>
               <p className="mt-1 text-sm text-muted">{formatDate(latest.startAt, latest.timezone)}</p>
-              <Link href="/history" className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-accent underline-offset-4 hover:underline">
-                View workout history <ArrowRight aria-hidden="true" className="size-3.5" />
+              <Link
+                href={`/workouts/${latest.id}`}
+                className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-accent underline-offset-4 hover:underline"
+              >
+                View latest workout <ArrowRight aria-hidden="true" className="size-3.5" />
               </Link>
             </>
           ) : (

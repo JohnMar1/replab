@@ -1,0 +1,1 @@
+ALTER TABLE "workouts" ADD COLUMN "last_mutation_id" text;
