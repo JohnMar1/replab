@@ -176,7 +176,8 @@ migrations, and serves the production build on `http://127.0.0.1:3100`. The jour
 covers sign-up, keyboard skip link, routine creation, check-in, autosave, offline draft
 recovery, finish/history, progress caveats, versioned experiment membership, consent
 history, JSON/CSV exports, bulk check-in deletion, sign-out draft clearing and
-password-confirmed account deletion.
+password-confirmed account deletion. It also checks that public pages and signed-in tabs
+do not overflow horizontally at 320px mobile and 768px tablet widths.
 
 ## License
 

@@ -25,17 +25,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       >
         Skip to main content
       </a>
-      <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line bg-surface p-4 md:flex">
+      <aside className="sticky top-0 hidden h-dvh flex-col overflow-y-auto border-r border-line bg-surface p-4 md:flex">
         <BrandLink href="/today" className="px-2 py-1" />
         <div className="mt-7">
           <SidebarNav />
         </div>
-        <div className="mt-auto grid gap-2">
-          <div className="flex items-center gap-2.5 rounded-lg border border-line bg-bg px-2.5 py-2">
+        <div className="mt-auto grid min-w-0 gap-2">
+          <div className="flex min-w-0 items-center gap-2.5 rounded-lg border border-line bg-bg px-2.5 py-2">
             <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent-soft font-mono text-xs font-bold text-accent">
               {initials(user.name)}
             </span>
-            <span className="min-w-0">
+            <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-semibold">{user.name}</span>
               <span className="block truncate text-xs text-muted">{user.email}</span>
             </span>

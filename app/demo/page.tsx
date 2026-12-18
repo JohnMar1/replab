@@ -56,16 +56,16 @@ export default function DemoPage() {
 
   return (
     <div className="min-h-dvh">
-      <header className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-5 md:px-8">
+      <header className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-3 px-5 py-5 md:px-8">
         <BrandLink />
-        <div className="flex items-center gap-2">
+        <nav aria-label="Account" className="flex flex-wrap items-center gap-2">
           <Link href="/" className={buttonVariants({ variant: "ghost", size: "sm" })}>
             Home
           </Link>
           <Link href="/sign-up" className={buttonVariants({ variant: "primary", size: "sm" })}>
             Start tracking
           </Link>
-        </div>
+        </nav>
       </header>
 
       <main className="mx-auto max-w-5xl px-5 pb-20 md:px-8">
@@ -90,11 +90,16 @@ export default function DemoPage() {
             <div
               role="img"
               aria-label="Estimated one-repetition maximum for twelve synthetic bench press sessions. Exact values are listed in the source table."
-              className="mt-6 flex h-44 items-end gap-2 border-b border-line pb-0"
+              className="mt-6 flex h-44 items-end gap-1 border-b border-line pb-0 sm:gap-2"
             >
               {observations.map((observation) => (
-                <div key={observation.id} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
-                  <span className="font-mono text-[0.62rem] text-muted">{formatNumber(observation.value)}</span>
+                <div
+                  key={observation.id}
+                  className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5"
+                >
+                  <span className="hidden font-mono text-[0.62rem] text-muted sm:block">
+                    {formatNumber(observation.value)}
+                  </span>
                   <div
                     className="w-full max-w-7 rounded-t-[3px] bg-accent"
                     style={{ height: `${Math.max(4, (observation.value / maxValue) * 100)}%` }}

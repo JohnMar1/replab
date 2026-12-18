@@ -240,7 +240,7 @@ export default async function HistoryPage({
               key={`${query.query}|${query.status}|${query.month}`}
               method="get"
               action="/history"
-              className="grid gap-3 md:grid-cols-[minmax(0,1.4fr)_minmax(0,0.7fr)_minmax(0,0.7fr)_auto]"
+              className="grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
             >
               <label className="grid gap-1.5 text-xs font-semibold text-muted">
                 Search
@@ -279,7 +279,7 @@ export default async function HistoryPage({
                 </select>
               </label>
               <div className="flex items-end gap-2">
-                <button type="submit" className={buttonVariants({ variant: "primary", className: "flex-1 md:flex-none" })}>
+                <button type="submit" className={buttonVariants({ variant: "primary", className: "flex-1 lg:flex-none" })}>
                   Apply
                 </button>
                 <Link href="/history" className={buttonVariants({ variant: "ghost" })}>
@@ -290,7 +290,7 @@ export default async function HistoryPage({
           </section>
 
           <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-            <div className="grid gap-3 order-2 lg:order-1">
+            <div className="grid content-start gap-3 order-2 lg:order-1">
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <div className="surface-card p-4">
                   <p className="eyebrow">Sessions</p>

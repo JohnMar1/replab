@@ -246,7 +246,7 @@ export default async function WorkoutPage({
         }
       />
 
-      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="surface-card p-4">
           <p className="eyebrow">Sets complete</p>
           <p className="mt-1.5 font-mono text-2xl font-bold">

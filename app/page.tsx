@@ -30,11 +30,11 @@ export default function LandingPage() {
 
   return (
     <div className="min-h-dvh">
-      <header className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-5 md:px-8">
+      <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-3 px-5 py-5 md:px-8">
         <BrandLink />
-        <nav aria-label="Account" className="flex items-center gap-2">
+        <nav aria-label="Account" className="flex flex-wrap items-center gap-2">
           <Link href="/demo" className={buttonVariants({ variant: "ghost", size: "sm" })}>
-            See synthetic demo
+            See demo
           </Link>
           <Link href="/sign-in" className={buttonVariants({ variant: "ghost", size: "sm" })}>
             Sign in

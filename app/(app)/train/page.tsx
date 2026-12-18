@@ -175,7 +175,7 @@ export default async function TrainPage({
         <section className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/35 bg-accent-soft px-4 py-3.5">
           <div className="min-w-0">
             <p className="eyebrow">Workout in progress</p>
-            <h2 className="mt-0.5 truncate text-base font-bold tracking-tight">{activeWorkout.title}</h2>
+            <h2 className="mt-0.5 text-base font-bold tracking-tight">{activeWorkout.title}</h2>
             <p className="mt-0.5 text-xs text-muted">
               Starting a routine or empty session now resumes this draft instead of creating a duplicate.
             </p>

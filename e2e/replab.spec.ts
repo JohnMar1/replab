@@ -270,3 +270,34 @@ test("full training journey: routine, workout, offline draft recovery, analytics
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Invalid email or password" })).toBeVisible();
 });
+
+async function expectNoHorizontalOverflow(page: Page, label: string): Promise<void> {
+  const overflow = await page.evaluate(() => {
+    const doc = document.documentElement;
+    return Math.max(doc.scrollWidth, document.body.scrollWidth) - window.innerWidth;
+  });
+  expect(overflow, `${label} overflows a 320px viewport horizontally`).toBeLessThanOrEqual(1);
+}
+
+test("public pages fit a narrow 320px mobile viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  for (const route of ["/", "/demo", "/sign-in", "/sign-up"]) {
+    await page.goto(route);
+    await expectNoHorizontalOverflow(page, route);
+  }
+});
+
+test("signed-in tabs fit mobile 320px and tablet 768px viewports", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await signUp(page, "Mobile Tester", uniqueEmail("mobile"));
+  for (const viewport of [
+    { width: 320, height: 568 },
+    { width: 768, height: 1024 },
+  ]) {
+    await page.setViewportSize(viewport);
+    for (const route of ["/today", "/train", "/history", "/progress", "/experiments", "/settings", "/exercises"]) {
+      await page.goto(route);
+      await expectNoHorizontalOverflow(page, `${route} @ ${viewport.width}px`);
+    }
+  }
+});

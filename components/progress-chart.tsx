@@ -81,8 +81,9 @@ export function ProgressChart({
               dataKey="label"
               tick={{ fill: "var(--muted)", fontSize: 11 }}
               tickLine={false}
+              tickMargin={6}
               axisLine={{ stroke: "var(--line)" }}
-              minTickGap={18}
+              minTickGap={24}
             />
             <YAxis
               tick={{ fill: "var(--muted)", fontSize: 11 }}
@@ -112,8 +113,9 @@ export function ProgressChart({
               dataKey="label"
               tick={{ fill: "var(--muted)", fontSize: 11 }}
               tickLine={false}
+              tickMargin={6}
               axisLine={{ stroke: "var(--line)" }}
-              minTickGap={18}
+              minTickGap={24}
             />
             <YAxis
               tick={{ fill: "var(--muted)", fontSize: 11 }}

@@ -649,9 +649,15 @@ export default async function ProgressPage({
           </span>
         </div>
 
-        <ol className="mt-4 grid grid-cols-8 gap-1.5 sm:gap-2" aria-label="Completed sessions per week">
+        <ol className="mt-4 grid grid-cols-8 gap-1 sm:gap-2" aria-label="Completed sessions per week">
           {frequency.map((point) => {
-            const label = formatDate(new Date(`${point.weekStart}T12:00:00.000Z`), "UTC");
+            const date = new Date(`${point.weekStart}T12:00:00.000Z`);
+            const label = formatDate(date, "UTC");
+            const shortLabel = new Intl.DateTimeFormat("en", {
+              month: "short",
+              day: "numeric",
+              timeZone: "UTC",
+            }).format(date);
             const height = point.count === 0 ? 4 : Math.max(10, Math.round((point.count / maxWeekCount) * 100));
             return (
               <li
@@ -667,7 +673,9 @@ export default async function ProgressPage({
                     style={{ height: `${height}%` }}
                   />
                 </span>
-                <span className="w-full truncate text-center text-[0.62rem] text-muted">{label}</span>
+                <span className="whitespace-nowrap text-center text-[0.6rem] leading-tight text-muted sm:text-[0.66rem]">
+                  {shortLabel}
+                </span>
               </li>
             );
           })}
@@ -810,7 +818,7 @@ export default async function ProgressPage({
               />
             </span>
           </label>
-          <div className="flex items-end gap-2 xl:col-span-3">
+          <div className="flex flex-wrap items-center gap-2 md:col-span-2 xl:col-span-3">
             <button type="submit" className={buttonVariants({ variant: "primary" })}>
               Update comparison
             </button>

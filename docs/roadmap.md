@@ -240,3 +240,8 @@ What exists today:
   issues: same-origin validation now compares `Origin` against `Host`/`X-Forwarded-Host`
   (works behind proxies and when `request.url` differs), and Better Auth `deleteUser`
   is enabled in `lib/auth.ts`. `npm run test:e2e` builds then runs the suite.
+  A full responsive audit (320/390/768/1024/1440px across public pages and every signed-in
+  tab plus active workout, edit and check-in views) fixed horizontal overflow, squeezed
+  set rows, clipped headers/frequency labels and tiny standalone tap targets. E2E now
+  asserts no horizontal overflow on public pages at 320px and signed-in tabs at 320px
+  and 768px.

@@ -108,7 +108,7 @@ export default async function TodayPage() {
               <p className="mt-1 text-sm text-muted">{formatDate(latest.startAt, latest.timezone)}</p>
               <Link
                 href={`/workouts/${latest.id}`}
-                className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-accent underline-offset-4 hover:underline"
+                className="mt-3 inline-flex min-h-6 items-center gap-1.5 text-sm font-semibold text-accent underline-offset-4 hover:underline"
               >
                 View latest workout <ArrowRight aria-hidden="true" className="size-3.5" />
               </Link>
@@ -130,7 +130,7 @@ export default async function TodayPage() {
             See how estimated 1RM varies with sleep, energy, caffeine and training time — with group
             sizes and caveats always visible.
           </p>
-          <Link href="/progress" className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-accent underline-offset-4 hover:underline">
+          <Link href="/progress" className="mt-3 inline-flex min-h-6 items-center gap-1.5 text-sm font-semibold text-accent underline-offset-4 hover:underline">
             Open progress <ArrowRight aria-hidden="true" className="size-3.5" />
           </Link>
         </section>

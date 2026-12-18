@@ -519,7 +519,7 @@ function SetRow({
         (completed ? "border-accent/35 bg-accent-soft/25" : "border-line bg-bg")
       }
     >
-      <div className="flex flex-wrap items-start gap-2">
+      <div className="flex flex-wrap items-start gap-x-2 gap-y-1.5">
         <div className="flex items-center gap-1.5 pt-4">
           <span
             className={
@@ -533,7 +533,36 @@ function SetRow({
           </span>
         </div>
 
-        <div className="grid min-w-0 flex-1 grid-cols-2 gap-1.5 sm:grid-cols-4">
+        <div className="order-2 ml-auto flex items-center gap-1 pt-3 lg:order-3 lg:ml-0">
+          <Button
+            type="button"
+            variant={completed ? "primary" : "secondary"}
+            size="icon"
+            aria-label={completed ? `Mark set ${index + 1} incomplete` : `Mark set ${index + 1} complete`}
+            title={completed ? "Completed — tap to reopen" : "Mark set complete"}
+            onClick={onToggleComplete}
+          >
+            {completed ? (
+              <CheckCircle2 aria-hidden="true" className="size-5" />
+            ) : (
+              <Circle aria-hidden="true" className="size-5" />
+            )}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={`Remove set ${index + 1}`}
+            title={canRemove ? "Remove set" : "An exercise needs at least one set"}
+            disabled={!canRemove}
+            onClick={onRemove}
+            className="size-9 text-muted hover:text-danger"
+          >
+            <X aria-hidden="true" className="size-4" />
+          </Button>
+        </div>
+
+        <div className="order-3 grid w-full min-w-0 grid-cols-2 gap-2 sm:grid-cols-4 lg:order-2 lg:w-auto lg:flex-1 lg:basis-0">
           <label className="grid min-w-0 gap-0.5">
             <span className="text-[0.64rem] font-semibold uppercase tracking-wide text-muted">Type</span>
             <select
@@ -586,35 +615,6 @@ function SetRow({
 
           <MetricField label="RPE" value={set.rpe} onChange={(value) => onField("rpe", value)} />
         </div>
-
-        <div className="flex items-center gap-1 pt-3">
-          <Button
-            type="button"
-            variant={completed ? "primary" : "secondary"}
-            size="icon"
-            aria-label={completed ? `Mark set ${index + 1} incomplete` : `Mark set ${index + 1} complete`}
-            title={completed ? "Completed — tap to reopen" : "Mark set complete"}
-            onClick={onToggleComplete}
-          >
-            {completed ? (
-              <CheckCircle2 aria-hidden="true" className="size-5" />
-            ) : (
-              <Circle aria-hidden="true" className="size-5" />
-            )}
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={`Remove set ${index + 1}`}
-            title={canRemove ? "Remove set" : "An exercise needs at least one set"}
-            disabled={!canRemove}
-            onClick={onRemove}
-            className="size-9 text-muted hover:text-danger"
-          >
-            <X aria-hidden="true" className="size-4" />
-          </Button>
-        </div>
       </div>
 
       <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 pl-9 text-xs text-muted">
@@ -629,7 +629,7 @@ function SetRow({
         )}
         <button
           type="button"
-          className="ml-auto text-xs font-semibold text-muted underline-offset-4 hover:text-ink hover:underline"
+          className="ml-auto inline-flex min-h-6 items-center px-1 text-xs font-semibold text-muted underline-offset-4 hover:text-ink hover:underline"
           aria-expanded={noteOpen || set.note !== ""}
           onClick={onToggleNote}
         >
@@ -1694,7 +1694,7 @@ export function ActiveWorkout({
   return (
     <div className="animate-fade-rise">
       {/* Title + actions */}
-      <div className="flex flex-col gap-4 border-b border-line pb-5 md:flex-row md:items-start md:justify-between">
+      <div className="flex flex-col gap-4 border-b border-line pb-5 xl:flex-row xl:items-start xl:justify-between">
         <div className="min-w-0 flex-1">
           <p className="eyebrow flex items-center gap-2">
             <Timer aria-hidden="true" className="size-3.5" />
