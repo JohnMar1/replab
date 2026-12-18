@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { AppDb } from "../db";
-import { checkIns, consents, workouts } from "../db/schema";
+import { checkIns, workouts } from "../db/schema";
 import type { CheckInFields, MealStatus } from "../types";
+import { grantOptionalContextConsent } from "./consent";
 
 /* -------------------------------------------------------------------------- */
 /* Validation                                                                 */
@@ -195,32 +196,7 @@ export function toCheckInDTO(row: CheckInRow): CheckInDTO {
   };
 }
 
-const CONSENT_PURPOSE = "optional_context";
-const CONSENT_VERSION = "1";
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-async function ensureContextConsent(db: AppDb, userId: string, now: Date): Promise<void> {
-  const [existing] = await db
-    .select({ id: consents.id })
-    .from(consents)
-    .where(
-      and(
-        eq(consents.userId, userId),
-        eq(consents.purpose, CONSENT_PURPOSE),
-        isNull(consents.withdrawnAt),
-      ),
-    )
-    .limit(1);
-  if (existing) return;
-  await db.insert(consents).values({
-    id: randomUUID(),
-    userId,
-    purpose: CONSENT_PURPOSE,
-    version: CONSENT_VERSION,
-    grantedAt: now,
-    withdrawnAt: null,
-  });
-}
 
 /** Returns the check-in attached to a workout owned by this user, if any. */
 export async function getWorkoutCheckIn(
@@ -340,7 +316,7 @@ export async function upsertWorkoutCheckIn(
         saved = inserted;
       }
 
-      await ensureContextConsent(tdb, userId, now);
+      await grantOptionalContextConsent(tdb, userId, now);
       return saved;
     });
 

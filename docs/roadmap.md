@@ -191,7 +191,7 @@ What exists today:
   `GET/PATCH/DELETE /api/experiments/[id]` and
   `GET /api/experiments/[id]/results` with per-user ownership.
 
-### M6 — Privacy, settings and release readiness
+### M6 — Privacy, settings and release readiness (in progress)
 
 - Settings: units (kg/lb), timezone, consent management, check-in deletion.
 - Export (versioned JSON/CSV) and account deletion with cascade; isolation tests.
@@ -201,3 +201,20 @@ What exists today:
   README refresh, LICENSE left unselected pending approval.
 - Acceptance: E2E passes; export/deletion tested; no secrets or sensitive data in
   Git/logs; build/lint/tests green.
+- Notes (M6a done): `/settings` now includes optional-context consent status/history
+  with grant and withdraw actions (`lib/context/consent.ts`), and saving a check-in
+  after withdrawal records a fresh explicit grant while keeping history. Data export
+  lives in `lib/privacy/export.ts` / `lib/privacy/service.ts` behind
+  `GET /api/export?format=json` and
+  `GET /api/export?format=csv&dataset=workouts|check-ins|experiments|consents`
+  (`no-store`, attachment filenames, CSV formula-injection escaping); the JSON bundle
+  carries `schemaVersion: "1"`, user-scoped routines (nested exercises/sets), workouts
+  (nested exercises/sets + snapshots), check-ins, experiments (criteria versions and
+  observation membership) and consents, and excludes auth/credential tables.
+  Bulk check-in deletion removes only the user's check-ins while leaving workouts
+  intact; account deletion uses Better Auth `deleteUser` (password verified) and
+  cascades sessions/accounts plus every user-owned table, then redirects to
+  `/sign-in?deleted=1`. Tests in `tests/privacy.test.ts` cover export shape/escaping,
+  ownership isolation, consent transitions, check-in deletion and account cascade.
+  Remaining M6b: offline draft polish, accessibility/toast polish, Playwright E2E,
+  Docker Compose/self-hosting docs and final README refresh.

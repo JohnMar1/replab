@@ -58,6 +58,13 @@ the explorer. Experiments can be archived, restored or repeated as a new
 experiment; retrospective and prospective date windows are labelled and results
 never claim causation.
 
+`/settings` shows optional-context consent status and history with grant/withdraw
+controls, a versioned full JSON export (schema version 1) plus CSV downloads for
+workouts/sets, check-ins, experiment criteria versions and consent history, bulk
+check-in deletion (workouts kept), and permanent account deletion with password and
+typed confirmation. Exports are scoped to the signed-in user and never include
+passwords, session tokens or synthetic demo data.
+
 ### Configuration
 
 Copy `.env.example` to `.env` if you want to override defaults:
@@ -93,6 +100,7 @@ lib/workouts/       pure workout domain logic (reused)
 lib/exercises/      built-in exercise catalog (reused)
 lib/analytics/      pure analytics functions and sample-size guardrails (reused)
 lib/experiments/    observational experiment criteria, evaluation and persistence
+lib/privacy/        versioned JSON/CSV export builders and deletion services
 lib/db/             Drizzle schema, connection (PGlite/pg), migrations runner
 lib/auth/           session helpers and ownership boundaries
 lib/validation/     Zod schemas for server actions
@@ -131,7 +139,9 @@ workout, sample-size gating, missing-context handling) remain in place, alongsid
 integration tests for auth isolation, routines, workout autosave, check-ins, completed
 workout editing/deletion, the analytics/context explorer engine and observational
 experiments (timing labels, criteria versioning, membership traceability, sample-size
-gating, archive/repeat and ownership isolation).
+gating, archive/repeat and ownership isolation), and privacy controls (versioned
+JSON/CSV exports with formula-injection escaping, consent grant/withdraw history,
+bulk check-in deletion and account cascade deletion).
 
 ## License
 
