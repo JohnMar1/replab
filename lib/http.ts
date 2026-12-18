@@ -6,7 +6,11 @@ export function isSameOrigin(request: Request): boolean {
   const origin = request.headers.get("origin");
   if (!origin) return true;
   try {
-    return new URL(origin).host === new URL(request.url).host;
+    const originHost = new URL(origin).host;
+    const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+    const requestHost =
+      forwardedHost || request.headers.get("host")?.trim() || new URL(request.url).host;
+    return originHost === requestHost;
   } catch {
     return false;
   }

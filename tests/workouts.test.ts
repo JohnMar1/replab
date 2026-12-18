@@ -527,5 +527,27 @@ describe("workout logging service", () => {
         }),
       ),
     ).toBe(false);
+    // Production servers can report a different host in request.url than the
+    // browser's Host header; compare against Host / X-Forwarded-Host instead.
+    expect(
+      isSameOrigin(
+        new Request("http://localhost:3000/api/workouts/x", {
+          method: "PATCH",
+          headers: { origin: "http://127.0.0.1:3100", host: "127.0.0.1:3100" },
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      isSameOrigin(
+        new Request("http://127.0.0.1:3100/api/workouts/x", {
+          method: "PATCH",
+          headers: {
+            origin: "https://replab.example",
+            host: "localhost:3100",
+            "x-forwarded-host": "replab.example, proxy.internal",
+          },
+        }),
+      ),
+    ).toBe(true);
   });
 });

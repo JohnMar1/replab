@@ -1,0 +1,272 @@
+import { readFileSync } from "node:fs";
+import { expect, test, type Page } from "@playwright/test";
+
+const PASSWORD = "E2e-strength-pass-123";
+
+function uniqueEmail(label: string): string {
+  return `${label}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
+}
+
+async function signUp(page: Page, name: string, email: string): Promise<void> {
+  await page.goto("/sign-up");
+  await page.getByLabel("Name").fill(name);
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/today$/);
+  await expect(page.getByRole("heading", { name: new RegExp(`Welcome back, ${name.split(" ")[0]}`) })).toBeVisible();
+}
+
+async function downloadText(page: Page, linkName: string): Promise<string> {
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("link", { name: linkName }).click();
+  const download = await downloadPromise;
+  const filePath = await download.path();
+  if (!filePath) throw new Error(`No download path for ${linkName}`);
+  return readFileSync(filePath, "utf8");
+}
+
+test("full training journey: routine, workout, offline draft recovery, analytics, export and deletion", async ({
+  page,
+}) => {
+  // Accept beforeunload confirmation when intentionally reloading with unsaved work.
+  page.on("dialog", (dialog) => void dialog.accept());
+
+  const email = uniqueEmail("journey");
+  await signUp(page, "Alex Lifter", email);
+
+  // Keyboard users get a skip link as the first focus target in the app shell.
+  await page.keyboard.press("Tab");
+  const skipLink = page.getByRole("link", { name: "Skip to main content" });
+  await expect(skipLink).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#main$/);
+
+  // Build a routine with two sets of bench press.
+  await page.getByRole("link", { name: "Train", exact: true }).click();
+  await expect(page).toHaveURL(/\/train$/);
+  await page.getByRole("link", { name: "New routine" }).click();
+  await expect(page).toHaveURL(/\/routines\/new$/);
+  await page.getByLabel("Title").fill("Upper A");
+  await page.getByRole("button", { name: "Add exercise" }).click();
+  const exerciseSelect = page.getByRole("combobox", { name: "Exercise", exact: true });
+  const benchValue = await exerciseSelect.evaluate((select) => {
+    const options = Array.from((select as HTMLSelectElement).options);
+    return options.find((option) => option.textContent?.includes("Barbell bench press"))?.value ?? null;
+  });
+  if (!benchValue) throw new Error("Bench press option not found");
+  await exerciseSelect.selectOption(benchValue);
+  await page.getByLabel("Sets").fill("2");
+  await page.getByLabel("Min reps").fill("5");
+  await page.getByLabel("Max reps").fill("8");
+  await page.getByLabel("Rest (s)").fill("120");
+  await page.getByRole("button", { name: "Save routine" }).click();
+  await expect(page).toHaveURL(/\/train\?saved=/);
+  await expect(page.getByText("Routine saved.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Upper A" })).toBeVisible();
+
+  // Start the routine workout; the one-time check-in sheet opens automatically.
+  await page.getByRole("button", { name: "Start workout" }).click();
+  const checkInDialog = page.getByRole("dialog");
+  await expect(checkInDialog.getByRole("heading", { name: "How are you starting this session?" })).toBeVisible();
+  await checkInDialog.getByLabel("Sleep duration (hours)").fill("7.5");
+  await checkInDialog.getByRole("button", { name: "Energy: 4 of 5" }).click();
+  await checkInDialog.getByRole("button", { name: "Yes", exact: true }).click();
+  await checkInDialog.getByRole("button", { name: "Save check-in" }).click();
+  await expect(checkInDialog).toBeHidden();
+  await expect(page.getByRole("button", { name: /Check-in/ })).toContainText("3 details");
+
+  const workoutUrl = page.url();
+  const workoutId = new URL(workoutUrl).pathname.split("/").pop();
+  if (!workoutId) throw new Error("Workout id missing from the active workout URL");
+  const draftKey = `replab:workout-draft:${workoutId}`;
+
+  const bench = page
+    .locator("article")
+    .filter({ has: page.getByRole("heading", { name: "Barbell bench press" }) });
+  await expect(bench).toBeVisible();
+  const setRows = bench.locator("ol > li");
+  await expect(setRows).toHaveCount(2);
+
+  // Log set 1 and let autosave finish.
+  await setRows.nth(0).getByLabel("Load (kg)").fill("80");
+  await setRows.nth(0).getByLabel("Reps").fill("5");
+  await setRows.nth(0).getByLabel("RPE").fill("8");
+  await setRows.nth(0).getByRole("button", { name: "Mark set 1 complete" }).click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+
+  // Simulate a connection drop while editing set 2. The edit must stay in a local draft.
+  const patchPattern = `**/api/workouts/${workoutId}`;
+  const failPatch = async (route: import("@playwright/test").Route) => {
+    if (route.request().method() === "PATCH") await route.abort("failed");
+    else await route.continue();
+  };
+  await page.route(patchPattern, failPatch);
+
+  await setRows.nth(1).getByLabel("Load (kg)").fill("82.5");
+  await setRows.nth(1).getByLabel("Reps").fill("6");
+  await setRows.nth(1).getByLabel("RPE").fill("9");
+  await setRows.nth(1).getByRole("button", { name: "Mark set 2 complete" }).click();
+  await expect
+    .poll(() => page.evaluate((key) => localStorage.getItem(key), draftKey))
+    .not.toBeNull();
+  await expect(page.getByText("Save failed")).toBeVisible();
+
+  // Reloading restores the device draft against the matching server version and retries saving.
+  await page.reload();
+  const recoveredBench = page
+    .locator("article")
+    .filter({ has: page.getByRole("heading", { name: "Barbell bench press" }) });
+  await expect(recoveredBench.locator("ol > li").nth(1).getByLabel("Load (kg)")).toHaveValue("82.5");
+  await expect(page.getByText(/Unsaved changes from this device were restored/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Retry save" })).toBeVisible();
+
+  await page.unroute(patchPattern, failPatch);
+  await page.getByRole("button", { name: "Retry save" }).click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), draftKey)).toBeNull();
+
+  // A clean reload shows the saved values and no leftover draft.
+  await page.reload();
+  const savedBench = page
+    .locator("article")
+    .filter({ has: page.getByRole("heading", { name: "Barbell bench press" }) });
+  await expect(savedBench.locator("ol > li").nth(1).getByLabel("Load (kg)")).toHaveValue("82.5");
+  await expect(savedBench.locator("ol > li").nth(1).getByLabel("Reps")).toHaveValue("6");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+
+  // Finish the workout and verify the saved summary and history.
+  await page.getByRole("button", { name: "Finish workout" }).first().click();
+  const finishDialog = page.getByRole("dialog");
+  await expect(finishDialog.getByRole("heading", { name: "Finish this workout?" })).toBeVisible();
+  await finishDialog.getByRole("button", { name: "Finish workout" }).click();
+  await expect(page).toHaveURL(new RegExp(`/workouts/${workoutId}\\?finished=1$`));
+  await expect(page.getByText("Workout finished and saved to your history.")).toBeVisible();
+
+  await page.getByRole("link", { name: "History", exact: true }).click();
+  await expect(page).toHaveURL(/\/history$/);
+  await expect(page.getByRole("heading", { name: "Workout history" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Upper A" }).first()).toBeVisible();
+  await expect(page.getByText("3 fields")).toBeVisible();
+
+  // Progress and the context explorer show real values plus honest small-sample caveats.
+  await page.getByRole("link", { name: "Progress", exact: true }).click();
+  await expect(page).toHaveURL(/\/progress$/);
+  await expect(page.getByRole("heading", { name: "Performance & context explorer" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Estimated 1RM trend" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Session-by-session values" })).toBeVisible();
+  await expect(page.getByRole("table").first()).toContainText("Upper A");
+  await expect(page.getByText("All rows: Your log (no sample data)")).toBeVisible();
+  await expect(page.getByText("Insufficient observations").first()).toBeVisible();
+  await expect(page.getByText("fewer than 3 per group = insufficient")).toBeVisible();
+
+  // Define and inspect a versioned observational experiment.
+  await page.getByRole("link", { name: "Experiments", exact: true }).click();
+  await expect(page).toHaveURL(/\/experiments$/);
+  await page.getByRole("link", { name: "Create experiment" }).click();
+  await expect(page).toHaveURL(/\/experiments\/new$/);
+  await page.getByLabel("Title").fill("Sleep and bench strength");
+  await page.getByLabel(/Question/).fill("Do I lift more after longer sleep?");
+  await page.getByLabel(/Target observations/).fill("8");
+  await page.getByRole("button", { name: "Create experiment" }).click();
+  await expect(page).toHaveURL(/\/experiments\/[^/]+\?saved=1$/);
+  await expect(
+    page.getByText(/Experiment saved\. Criteria version 1 is current/),
+  ).toBeVisible();
+  await expect(page.getByText("Included observations").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Registered comparison" })).toBeVisible();
+  await expect(page.getByText("Criteria v1").first()).toBeVisible();
+  await expect(page.getByText("n = 1 vs 0")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Observation membership" })).toBeVisible();
+  await expect(page.getByRole("table").last()).toContainText("Included");
+  await expect(page.getByText("Insufficient observations").first()).toBeVisible();
+
+  // Settings: consent history can be withdrawn and granted again.
+  await page.getByRole("link", { name: "Settings", exact: true }).first().click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page.getByText("Consent active").first()).toBeVisible();
+  await page.getByRole("button", { name: "Withdraw consent" }).click();
+  await expect(page.getByText("Optional context consent withdrawn.")).toBeVisible();
+  await expect(page.getByText("Consent withdrawn").first()).toBeVisible();
+  await page.getByRole("button", { name: "Grant consent" }).click();
+  await expect(page.getByText("Optional context consent granted.")).toBeVisible();
+  await expect(page.getByText("Consent active").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Consent history" })).toBeVisible();
+
+  // Download a complete JSON backup and a CSV dataset, checking content and secret exclusion.
+  const jsonText = await downloadText(page, "Full JSON backup");
+  const bundle = JSON.parse(jsonText) as {
+    app: string;
+    schemaVersion: string;
+    counts: { routines: number; workouts: number; checkIns: number; experiments: number; consents: number };
+    workouts: { title: string; exercises: { sets: { actualLoadKg: number | null }[] }[] }[];
+    experiments: { versions: unknown[]; observations: unknown[] }[];
+    user: { email: string };
+  };
+  expect(bundle.app).toBe("RepLab");
+  expect(bundle.schemaVersion).toBe("1");
+  expect(bundle.user.email).toBe(email);
+  expect(bundle.counts.routines).toBe(1);
+  expect(bundle.counts.workouts).toBe(1);
+  expect(bundle.counts.checkIns).toBe(1);
+  expect(bundle.counts.experiments).toBe(1);
+  expect(bundle.workouts[0].title).toBe("Upper A");
+  expect(bundle.workouts[0].exercises[0].sets.map((set) => set.actualLoadKg)).toEqual([80, 82.5]);
+  expect(bundle.experiments[0].versions.length).toBe(1);
+  expect(bundle.experiments[0].observations.length).toBe(1);
+  expect(jsonText).not.toContain(PASSWORD);
+  expect(jsonText).not.toMatch(/passwordHash|sessionToken|accessToken|refreshToken/i);
+
+  const csvText = await downloadText(page, "Workouts and sets CSV");
+  expect(csvText.split("\n")[0]).toContain("workout_title");
+  expect(csvText).toContain("Upper A");
+  expect(csvText).not.toContain(PASSWORD);
+
+  // Delete optional check-in context without deleting the completed workout.
+  await page.getByRole("button", { name: "Delete check-in data" }).click();
+  const deleteCheckInsDialog = page.getByRole("dialog");
+  await deleteCheckInsDialog.getByRole("checkbox").check();
+  await deleteCheckInsDialog.getByRole("button", { name: "Delete permanently" }).click();
+  await expect(page).toHaveURL(/\/settings\?privacy=checkins-deleted&count=1$/);
+  await expect(page.getByText("Deleted 1 check-in. Workouts and routines were kept.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "No check-ins to delete" })).toBeDisabled();
+
+  // Signing out removes device-local drafts and requires a fresh sign-in.
+  await page.evaluate(() => localStorage.setItem("replab:workout-draft:fake", "{}"));
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect
+    .poll(() => page.evaluate(() => Object.keys(localStorage).some((key) => key.startsWith("replab:workout-draft:"))))
+    .toBe(false);
+
+  await page.getByRole("link", { name: "Sign in" }).click();
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/today$/);
+
+  // Account deletion clears drafts and cascades the account to the sign-in notice.
+  await page.goto("/settings");
+  await page.evaluate(() => localStorage.setItem("replab:workout-draft:another", "{}"));
+  await page.getByRole("button", { name: "Delete account" }).click();
+  const deleteAccountDialog = page.getByRole("dialog");
+  await expect(deleteAccountDialog.getByRole("heading", { name: "Delete your RepLab account?" })).toBeVisible();
+  await deleteAccountDialog.getByLabel("Confirm your password").fill(PASSWORD);
+  await deleteAccountDialog.getByLabel("Type DELETE to confirm").fill("DELETE");
+  await deleteAccountDialog.getByRole("button", { name: "Delete account permanently" }).click();
+  await expect(page).toHaveURL(/\/sign-in\?deleted=1$/);
+  await expect(
+    page.getByText("Your account and all associated data were permanently deleted."),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(() =>
+      Object.keys(localStorage).some((key) => key.startsWith("replab:workout-draft:")),
+    ),
+  ).toBe(false);
+
+  // Deleted credentials cannot sign in again.
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Invalid email or password" })).toBeVisible();
+});

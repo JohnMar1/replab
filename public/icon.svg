@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="RepLab">
+  <rect width="512" height="512" rx="112" fill="#0c100f"/>
+  <rect x="28" y="28" width="456" height="456" rx="92" fill="none" stroke="#c9f56d" stroke-width="12"/>
+  <g fill="none" stroke="#c9f56d" stroke-width="34" stroke-linecap="round">
+    <path d="M118 184v144M394 184v144"/>
+    <path d="M184 140v232M328 140v232"/>
+    <path d="M214 256h84"/>
+  </g>
+</svg>

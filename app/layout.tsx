@@ -8,6 +8,16 @@ export const metadata: Metadata = {
   },
   description:
     "RepLab is a strength training tracker that connects your workouts to training context like sleep, energy and caffeine, with transparent observational comparisons.",
+  applicationName: "RepLab",
+  icons: {
+    icon: "/icon.svg",
+    apple: "/icon.svg",
+  },
+  appleWebApp: {
+    capable: true,
+    title: "RepLab",
+    statusBarStyle: "black-translucent",
+  },
 };
 
 export const viewport: Viewport = {

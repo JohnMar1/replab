@@ -35,6 +35,7 @@ import {
   kgFromDisplayInput,
   parseInputNumber,
 } from "@/lib/workouts/format";
+import { clearLocalDraft, readLocalDraft, writeLocalDraft } from "@/lib/workouts/local-draft";
 import {
   conventionLabels,
   loadInputLabel,
@@ -155,6 +156,90 @@ type EditableSetField = "load" | "reps" | "rpe" | "duration" | "distance" | "set
 
 const SET_TYPES: SetType[] = ["normal", "warmup", "drop", "failure"];
 const RESULT_FIELDS: EditableSetField[] = ["load", "reps", "rpe", "duration", "distance"];
+const EXERCISE_METRICS: ExerciseMetric[] = [
+  "load",
+  "reps",
+  "weighted_bodyweight",
+  "assisted_bodyweight",
+  "duration",
+  "distance_duration",
+  "distance_load",
+];
+const LOAD_CONVENTIONS: LoadConvention[] = ["total", "per_side", "per_dumbbell"];
+
+/* -------------------------------------------------------------------------- */
+/* Local draft validation                                                     */
+/* -------------------------------------------------------------------------- */
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isNullableFiniteNumber(value: unknown): value is number | null {
+  return value === null || (typeof value === "number" && Number.isFinite(value));
+}
+
+function isNullableString(value: unknown): value is string | null {
+  return value === null || typeof value === "string";
+}
+
+function isDraftSet(value: unknown): value is DraftSet {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value.id === "string" &&
+    typeof value.setType === "string" &&
+    (SET_TYPES as string[]).includes(value.setType) &&
+    isNullableFiniteNumber(value.targetRepsMin) &&
+    isNullableFiniteNumber(value.targetRepsMax) &&
+    isNullableFiniteNumber(value.targetLoadKg) &&
+    isNullableFiniteNumber(value.targetRpe) &&
+    isNullableFiniteNumber(value.targetDurationSeconds) &&
+    isNullableFiniteNumber(value.targetDistanceM) &&
+    typeof value.load === "string" &&
+    typeof value.reps === "string" &&
+    typeof value.rpe === "string" &&
+    typeof value.duration === "string" &&
+    typeof value.distance === "string" &&
+    isNullableString(value.completedAt) &&
+    typeof value.note === "string" &&
+    isNullableString(value.error)
+  );
+}
+
+function isExerciseSnapshot(value: unknown): value is ExerciseSnapshot {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value.name === "string" &&
+    typeof value.equipment === "string" &&
+    typeof value.metric === "string" &&
+    (EXERCISE_METRICS as string[]).includes(value.metric) &&
+    (value.convention === null ||
+      (typeof value.convention === "string" &&
+        (LOAD_CONVENTIONS as string[]).includes(value.convention)))
+  );
+}
+
+function isDraftExercise(value: unknown): value is DraftExercise {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value.id === "string" &&
+    typeof value.exerciseId === "string" &&
+    isExerciseSnapshot(value.snapshot) &&
+    typeof value.restSeconds === "string" &&
+    typeof value.notes === "string" &&
+    Array.isArray(value.sets) &&
+    value.sets.every(isDraftSet)
+  );
+}
+
+function isDraftWorkout(value: unknown): value is DraftWorkout {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value.title === "string" &&
+    Array.isArray(value.exercises) &&
+    value.exercises.every(isDraftExercise)
+  );
+}
 
 /* -------------------------------------------------------------------------- */
 /* Helpers                                                                    */
@@ -795,6 +880,9 @@ export function ActiveWorkout({
   const [abandonBusy, setAbandonBusy] = useState(false);
   const [abandonError, setAbandonError] = useState<string | null>(null);
   const [leavingEdit, setLeavingEdit] = useState(false);
+  const [offline, setOffline] = useState(false);
+  const [recoveryChecked, setRecoveryChecked] = useState(false);
+  const [draftNotice, setDraftNotice] = useState<string | null>(null);
 
   const restTimer = useRestTimer(workoutId);
 
@@ -839,8 +927,17 @@ export function ActiveWorkout({
   }
 
   function markConflict(next: ConflictState) {
+    if (next) clearStoredDraft();
     conflictRef.current = next;
     setConflict(next);
+  }
+
+  function clearStoredDraft() {
+    try {
+      clearLocalDraft(window.localStorage, workoutId);
+    } catch {
+      // Local storage can be unavailable; the in-memory session still works.
+    }
   }
 
   function clearTimer() {
@@ -1033,6 +1130,95 @@ export function ActiveWorkout({
       window.history.replaceState({}, "", url.pathname + url.search);
     }
   }, []);
+
+  // Look for an unsaved draft from this device once after mount. A draft from
+  // an older server version is discarded; a matching one restores the local
+  // edits and then saves (or retries) through the normal autosave path.
+  useEffect(() => {
+    let cancelled = false;
+    const initialSerialized = serializeDraft(draftFromWorkout(workout, units), units);
+    const timeout = window.setTimeout(() => {
+      if (cancelled) return;
+      setOffline(window.navigator.onLine === false);
+      try {
+        const stored = readLocalDraft<DraftWorkout>(window.localStorage, workoutId, {
+          validate: isDraftWorkout,
+        });
+        if (stored) {
+          if (stored.baseVersion !== workout.version) {
+            clearLocalDraft(window.localStorage, workoutId);
+            setDraftNotice(
+              "A local draft from an earlier version was discarded because this workout changed elsewhere.",
+            );
+          } else {
+            const storedSerialized = serializeDraft(stored.draft, units);
+            if (
+              !storedSerialized.valid ||
+              !storedSerialized.fingerprint ||
+              storedSerialized.fingerprint === initialSerialized.fingerprint
+            ) {
+              clearLocalDraft(window.localStorage, workoutId);
+            } else {
+              setDraft(stored.draft);
+              setDraftNotice(
+                `Unsaved changes from this device were restored (${formatDateTime(stored.savedAt, workout.timezone)}) and will save when the connection is available.`,
+              );
+            }
+          }
+        }
+      } catch {
+        // Private modes or disabled storage: continue without local recovery.
+      }
+      setRecoveryChecked(true);
+    }, 0);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeout);
+    };
+    // Initial recovery only runs once per mounted workout.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workoutId]);
+
+  // Track connectivity for the offline banner and browser status.
+  useEffect(() => {
+    const update = () => setOffline(window.navigator.onLine === false);
+    const timeout = window.setTimeout(update, 0);
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.clearTimeout(timeout);
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
+
+  // Keep the latest unsaved valid draft on this device until it is saved,
+  // discarded or superseded by a sync conflict.
+  useEffect(() => {
+    if (!recoveryChecked || conflict !== null) return;
+    if (!serialized.valid || !serialized.fingerprint) return;
+    try {
+      if (serialized.fingerprint === savedFingerprint) {
+        clearLocalDraft(window.localStorage, workoutId);
+        return;
+      }
+      writeLocalDraft(window.localStorage, workoutId, {
+        baseVersion: serverVersionRef.current,
+        fingerprint: serialized.fingerprint,
+        draft,
+      });
+    } catch {
+      // Storage failures never block in-memory autosave.
+    }
+  }, [
+    recoveryChecked,
+    conflict,
+    serialized.valid,
+    serialized.fingerprint,
+    savedFingerprint,
+    draft,
+    workoutId,
+  ]);
 
   // Elapsed session clock (active sessions only).
   useEffect(() => {
@@ -1352,6 +1538,7 @@ export function ActiveWorkout({
       markFailure(null);
       setConflictError(null);
       setRemoveConfirmId(null);
+      setDraftNotice("Latest saved version loaded. Local unsaved changes were discarded.");
     } catch {
       setConflictError("Couldn't load the latest version. Check your connection and try again.");
     } finally {
@@ -1367,6 +1554,7 @@ export function ActiveWorkout({
       setLeavingEdit(false);
       return;
     }
+    clearStoredDraft();
     router.push(`/workouts/${workoutId}?edited=1`);
   }
 
@@ -1396,6 +1584,7 @@ export function ActiveWorkout({
         workout?: WorkoutDetail;
       } | null;
       if (response.ok && data?.ok) {
+        clearStoredDraft();
         router.push(`/workouts/${workoutId}?finished=1`);
         return;
       }
@@ -1441,6 +1630,7 @@ export function ActiveWorkout({
         workout?: WorkoutDetail;
       } | null;
       if (response.ok && data?.ok) {
+        clearStoredDraft();
         router.push(`/workouts/${workoutId}?abandoned=1`);
         return;
       }
@@ -1610,6 +1800,38 @@ export function ActiveWorkout({
           {completedSets}/{totalSets} sets complete
         </span>
       </div>
+
+      {offline ? (
+        <p
+          role="status"
+          className="mt-3 flex items-start gap-2 rounded-lg border border-warn/40 bg-warn/10 px-3.5 py-2.5 text-xs leading-relaxed text-warn"
+        >
+          <CloudOff aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <span>
+            You are offline. Edits stay in a draft on this device and save automatically when the
+            connection returns.
+          </span>
+        </p>
+      ) : null}
+
+      {draftNotice ? (
+        <div
+          role="status"
+          className="mt-3 rounded-lg border border-accent/35 bg-accent-soft px-3.5 py-2.5 text-sm text-accent"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <p className="leading-relaxed">{draftNotice}</p>
+            <button
+              type="button"
+              onClick={() => setDraftNotice(null)}
+              aria-label="Dismiss draft notice"
+              className="-mr-1 -mt-1 grid size-8 shrink-0 place-items-center rounded-md transition-colors hover:bg-accent/10"
+            >
+              <X aria-hidden="true" className="size-4" />
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {isEditMode ? (
         <p className="mt-3 text-xs leading-relaxed text-muted">

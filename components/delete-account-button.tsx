@@ -6,6 +6,7 @@ import { deleteAccountAction, type PrivacyFormState } from "@/app/actions/privac
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
+import { clearAllLocalDrafts } from "@/lib/workouts/local-draft";
 
 const initialState: PrivacyFormState = { error: null };
 
@@ -35,7 +36,17 @@ export function DeleteAccountButton({ email }: { email: string }) {
         title="Delete your RepLab account?"
         description={`This permanently deletes ${email}, every workout, routine, check-in, experiment and consent record. There is no recovery.`}
       >
-        <form action={formAction} className="grid gap-4">
+        <form
+          action={formAction}
+          className="grid gap-4"
+          onSubmit={() => {
+            try {
+              clearAllLocalDrafts(window.localStorage);
+            } catch {
+              // Storage may be unavailable; account deletion still proceeds.
+            }
+          }}
+        >
           <div className="flex items-start gap-2.5 rounded-lg border border-danger/40 bg-danger/10 px-3.5 py-3 text-sm text-danger">
             <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
             <p>

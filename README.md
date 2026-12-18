@@ -65,6 +65,14 @@ check-in deletion (workouts kept), and permanent account deletion with password 
 typed confirmation. Exports are scoped to the signed-in user and never include
 passwords, session tokens or synthetic demo data.
 
+Active workouts also keep unsaved edits in a versioned, device-local draft. If a save
+fails offline, the draft is restored after reload only when it matches the server
+version, and saving retries when connectivity returns; drafts are cleared when a
+workout is finished, abandoned, edited to completion, resolved after a conflict,
+signed out, or the account is deleted. The app includes keyboard skip navigation, a
+web manifest/icon, and app-wide offline notices. `GET /api/health` is a lightweight
+readiness probe (`select 1`, `no-store`, 200/503) for container and proxy checks.
+
 ### Configuration
 
 Copy `.env.example` to `.env` if you want to override defaults:
@@ -77,6 +85,14 @@ Copy `.env.example` to `.env` if you want to override defaults:
 
 Never commit `.env` files or credentials.
 
+### Self-hosting
+
+For Docker Compose, manual Node/systemd/nginx deployment, backups/restores and the
+PGlite single-process caveat, see [`docs/self-hosting.md`](docs/self-hosting.md). For a
+production Node server without Docker, run `npm run db:migrate` against your
+PostgreSQL `DATABASE_URL`, then `npm run build && npm start` with `BETTER_AUTH_SECRET`
+and `BETTER_AUTH_URL` set.
+
 ## Scripts
 
 | Command | Description |
@@ -85,6 +101,7 @@ Never commit `.env` files or credentials.
 | `npm run build` / `npm start` | Production build and serve |
 | `npm test` | Run Vitest unit and integration tests |
 | `npm run test:watch` | Run tests in watch mode |
+| `npm run test:e2e` | Build production output and run the Playwright journey against an isolated test database |
 | `npm run lint` | ESLint (Next.js core web vitals + TypeScript rules) |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run db:generate` | Generate a new SQL migration from schema changes |
@@ -106,11 +123,15 @@ lib/auth/           session helpers and ownership boundaries
 lib/validation/     Zod schemas for server actions
 fixtures/           synthetic demo workouts only
 drizzle/            committed SQL migrations
-scripts/            migration CLI
+scripts/            migration CLI and isolated E2E server
 tests/              Vitest unit and integration tests
-docs/               specification and implementation roadmap
+e2e/                Playwright end-to-end journey tests
+docs/               specification, roadmap and self-hosting guide
+public/             static icons and assets
 demo/               legacy static proof-of-concept demo (retired at parity)
 ```
+
+`Dockerfile`, `.dockerignore` and `compose.yaml` provide a container deployment path.
 
 ## Security and data model notes
 
@@ -142,6 +163,20 @@ experiments (timing labels, criteria versioning, membership traceability, sample
 gating, archive/repeat and ownership isolation), and privacy controls (versioned
 JSON/CSV exports with formula-injection escaping, consent grant/withdraw history,
 bulk check-in deletion and account cascade deletion).
+
+End-to-end tests use Playwright with Chromium (`npx playwright install chromium` once):
+
+```sh
+npm run test:e2e
+```
+
+`playwright.config.ts` launches `scripts/e2e-server.mjs`, which rebuilds a fresh
+isolated PGlite directory at `.data/e2e-pglite` (never your development data), applies
+migrations, and serves the production build on `http://127.0.0.1:3100`. The journey
+covers sign-up, keyboard skip link, routine creation, check-in, autosave, offline draft
+recovery, finish/history, progress caveats, versioned experiment membership, consent
+history, JSON/CSV exports, bulk check-in deletion, sign-out draft clearing and
+password-confirmed account deletion.
 
 ## License
 

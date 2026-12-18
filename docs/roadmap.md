@@ -1,6 +1,6 @@
 # RepLab Implementation Roadmap
 
-**Status date:** 2026-12-17  
+**Status date:** 2026-12-18  
 **Source of truth:** [`docs/spec.md`](./spec.md) (v0.1 draft)
 
 This document records the audit of the existing proof of concept, the architectural
@@ -191,7 +191,7 @@ What exists today:
   `GET/PATCH/DELETE /api/experiments/[id]` and
   `GET /api/experiments/[id]/results` with per-user ownership.
 
-### M6 — Privacy, settings and release readiness (in progress)
+### M6 — Privacy, settings and release readiness (done)
 
 - Settings: units (kg/lb), timezone, consent management, check-in deletion.
 - Export (versioned JSON/CSV) and account deletion with cascade; isolation tests.
@@ -216,5 +216,27 @@ What exists today:
   cascades sessions/accounts plus every user-owned table, then redirects to
   `/sign-in?deleted=1`. Tests in `tests/privacy.test.ts` cover export shape/escaping,
   ownership isolation, consent transitions, check-in deletion and account cascade.
-  Remaining M6b: offline draft polish, accessibility/toast polish, Playwright E2E,
-  Docker Compose/self-hosting docs and final README refresh.
+  M6b notes: active workouts persist versioned, fingerprinted unsaved drafts in
+  `localStorage` (`lib/workouts/local-draft.ts`); `components/active-workout.tsx`
+  validates records, recovers a draft after reload only when its base version matches
+  the server, clears invalid/stale/mismatched drafts, keeps offline edits locally, retries
+  saves when back online, and clears drafts on finish, abandon, edit completion, conflict
+  handling, sign-out and account deletion. `components/offline-notice.tsx` shows an
+  app-wide offline state. Accessibility/PWA polish adds a skip-to-main link, an
+  installable manifest (`app/manifest.ts` → `/manifest.webmanifest`) and icon metadata.
+  Operations adds `GET /api/health` (database `select 1`, `no-store`, 200/503), a
+  multi-stage non-root `Dockerfile`, `.dockerignore`, `compose.yaml` (PostgreSQL 16 +
+  app with required password/secret), and `docs/self-hosting.md` covering Compose,
+  manual Node/systemd/nginx, backups and the PGlite single-process caveat. Docker
+  runtime was not available locally, so container config is validated by build/lint
+  and the health endpoint is exercised by the E2E server readiness probe.
+  E2E uses Playwright (`playwright.config.ts`, `scripts/e2e-server.mjs`) with a fresh
+  isolated PGlite directory (`.data/e2e-pglite`) and production server on port 3100:
+  `e2e/replab.spec.ts` covers sign-up, skip link, routine creation, check-in, autosave,
+  offline draft failure/reload recovery/retry, finish/history, progress caveats,
+  versioned experiment membership, consent history, JSON/CSV export privacy, bulk
+  check-in deletion, sign-out draft clearing, password-confirmed account deletion
+  cascade and rejection of deleted credentials. E2E also caught and fixed two real
+  issues: same-origin validation now compares `Origin` against `Host`/`X-Forwarded-Host`
+  (works behind proxies and when `request.url` differs), and Better Auth `deleteUser`
+  is enabled in `lib/auth.ts`. `npm run test:e2e` builds then runs the suite.

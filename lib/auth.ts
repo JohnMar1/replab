@@ -38,6 +38,8 @@ export function createAuth(db: AppDb, options: CreateAuthOptions = {}) {
       updateAge: 60 * 60 * 24,
     },
     user: {
+      // Required for the settings page's password-confirmed account deletion flow.
+      deleteUser: { enabled: true },
       additionalFields: {
         timezone: {
           type: "string",
