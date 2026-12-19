@@ -15,8 +15,12 @@ import { CheckInControl } from "@/components/check-in-control";
 import { CheckInSummary } from "@/components/check-in-summary";
 import { DeleteWorkoutButton } from "@/components/delete-workout-button";
 import { PageHeader } from "@/components/page-header";
+import { PreviousSessionComparison } from "@/components/previous-session-comparison";
 import { buttonVariants } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth/session";
+import { compareWorkoutWithPrevious } from "@/lib/analytics/comparison";
+import { previousExerciseReferences } from "@/lib/analytics/reference";
+import { loadAnalyticsWorkouts } from "@/lib/analytics/repository";
 import { getWorkoutCheckIn } from "@/lib/context/check-ins";
 import { getDb } from "@/lib/db";
 import { listAccessibleExercises } from "@/lib/exercises/repository";
@@ -138,7 +142,10 @@ export default async function WorkoutPage({
   const checkIn = await getWorkoutCheckIn(db, user.id, workout.id);
 
   if (workout.status === "active") {
-    const accessible = await listAccessibleExercises(db, user.id);
+    const [accessible, analyticsWorkouts] = await Promise.all([
+      listAccessibleExercises(db, user.id),
+      loadAnalyticsWorkouts(db, user.id),
+    ]);
     const exerciseOptions: ExercisePickerOption[] = accessible.map((exercise) => ({
       id: exercise.id,
       name: exercise.name,
@@ -147,6 +154,10 @@ export default async function WorkoutPage({
       convention: exercise.convention,
       builtIn: exercise.builtIn,
     }));
+    const previousReferences = previousExerciseReferences(analyticsWorkouts, {
+      before: workout.startAt,
+      excludeWorkoutId: workout.id,
+    });
 
     return (
       <ActiveWorkout
@@ -156,6 +167,7 @@ export default async function WorkoutPage({
         units={units}
         exerciseOptions={exerciseOptions}
         autoOpenCheckIn={query.checkin === "1"}
+        previousReferences={previousReferences}
       />
     );
   }
@@ -205,6 +217,9 @@ export default async function WorkoutPage({
   const durationSeconds = workout.endAt
     ? Math.max(0, Math.round((new Date(workout.endAt).getTime() - new Date(workout.startAt).getTime()) / 1000))
     : 0;
+
+  const analyticsWorkouts = await loadAnalyticsWorkouts(db, user.id);
+  const comparisons = compareWorkoutWithPrevious(analyticsWorkouts, workout.id);
 
   return (
     <div className="animate-fade-rise">
@@ -294,6 +309,8 @@ export default async function WorkoutPage({
           </p>
         )}
       </section>
+
+      <PreviousSessionComparison comparisons={comparisons} units={units} />
 
       <WorkoutLogSummary workout={workout} units={units} />
 

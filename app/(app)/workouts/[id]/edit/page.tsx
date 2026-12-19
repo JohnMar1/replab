@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { ActiveWorkout, type ExercisePickerOption } from "@/components/active-workout";
+import { previousExerciseReferences } from "@/lib/analytics/reference";
+import { loadAnalyticsWorkouts } from "@/lib/analytics/repository";
 import { requireUser } from "@/lib/auth/session";
 import { getWorkoutCheckIn } from "@/lib/context/check-ins";
 import { getDb } from "@/lib/db";
@@ -23,9 +25,10 @@ export default async function EditWorkoutPage({
   if (!workout) notFound();
   if (workout.status !== "completed") redirect(`/workouts/${workout.id}`);
 
-  const [accessible, checkIn] = await Promise.all([
+  const [accessible, checkIn, analyticsWorkouts] = await Promise.all([
     listAccessibleExercises(db, user.id),
     getWorkoutCheckIn(db, user.id, workout.id),
+    loadAnalyticsWorkouts(db, user.id),
   ]);
   const exerciseOptions: ExercisePickerOption[] = accessible.map((exercise) => ({
     id: exercise.id,
@@ -35,6 +38,10 @@ export default async function EditWorkoutPage({
     convention: exercise.convention,
     builtIn: exercise.builtIn,
   }));
+  const previousReferences = previousExerciseReferences(analyticsWorkouts, {
+    before: workout.startAt,
+    excludeWorkoutId: workout.id,
+  });
 
   return (
     <ActiveWorkout
@@ -44,6 +51,7 @@ export default async function EditWorkoutPage({
       initialCheckIn={checkIn}
       units={user.units as Units}
       exerciseOptions={exerciseOptions}
+      previousReferences={previousReferences}
     />
   );
 }

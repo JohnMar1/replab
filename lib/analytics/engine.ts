@@ -416,8 +416,14 @@ function sumKnown(values: (number | null)[]): number | null {
 export function buildExerciseProgress(
   workouts: AnalyticsWorkout[],
   exerciseKey: string,
+  options: { since?: Date | null } = {},
 ): ExerciseProgress | null {
+  const sinceMs = options.since ? options.since.getTime() : null;
   const completed = completedWorkouts(workouts)
+    .filter(
+      (workout) =>
+        sinceMs === null || new Date(workout.startAt).getTime() >= sinceMs,
+    )
     .slice()
     .sort((a, b) => a.startAt.localeCompare(b.startAt));
   const points: ProgressPoint[] = [];

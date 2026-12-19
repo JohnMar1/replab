@@ -27,6 +27,12 @@ import {
   type MetricUnit,
 } from "@/lib/analytics/engine";
 import { loadAnalyticsWorkouts } from "@/lib/analytics/repository";
+import {
+  PROGRESS_RANGE_OPTIONS,
+  normalizeProgressRange,
+  progressRangeLabel,
+  progressRangeStart,
+} from "@/lib/analytics/ranges";
 import type { AnalyticsWorkout } from "@/lib/analytics/types";
 import { requireUser } from "@/lib/auth/session";
 import { mealStatusLabels } from "@/lib/context/labels";
@@ -301,8 +307,12 @@ export default async function ProgressPage({
   const refs = listExerciseRefs(workouts);
 
   const requestedExercise = pick(query.exercise);
+  const range = normalizeProgressRange(pick(query.range));
+  const rangeStart = progressRangeStart(range, now);
   const selectedRef = refs.find((ref) => ref.key === requestedExercise) ?? refs[0] ?? null;
-  const progress = selectedRef ? buildExerciseProgress(workouts, selectedRef.key) : null;
+  const progress = selectedRef
+    ? buildExerciseProgress(workouts, selectedRef.key, { since: rangeStart })
+    : null;
   const frequency = weeklyFrequency(workouts, timezone, { weeks: 8, now });
 
   if (workouts.length === 0 || !selectedRef) {
@@ -391,7 +401,7 @@ export default async function ProgressPage({
       {/* Exercise picker */}
       <section className="surface-card p-4 md:p-5" aria-label="Choose exercise">
         <form
-          key={`exercise-${selectedRef.key}`}
+          key={`exercise-${selectedRef.key}-${range}`}
           method="get"
           action="/progress"
           className="flex flex-col gap-3 sm:flex-row sm:items-end"
@@ -413,6 +423,16 @@ export default async function ProgressPage({
               })}
             </select>
           </label>
+          <label className="grid min-w-0 gap-1.5 text-xs font-semibold text-muted sm:w-48">
+            Date range
+            <select name="range" defaultValue={range} className="field-input">
+              {PROGRESS_RANGE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
           <button type="submit" className={buttonVariants({ variant: "primary" })}>
             View exercise
           </button>
@@ -420,17 +440,23 @@ export default async function ProgressPage({
         <p className="mt-2.5 text-xs text-muted">
           {selectedSnapshot.name} · {selectedSnapshot.equipment} ·{" "}
           {metricLabels[selectedSnapshot.metric] ?? selectedSnapshot.metric}
-          {selectedConvention ? ` · ${selectedConvention}` : " · load convention unknown"}
+          {selectedConvention ? ` · ${selectedConvention}` : " · load convention unknown"} ·{" "}
+          {progressRangeLabel(range)}
         </p>
       </section>
 
       {/* Progress summary + charts */}
       {progress === null ? (
         <div className="surface-card mt-5 p-5 text-sm leading-relaxed text-muted">
-          <p className="font-semibold text-ink">No completed working sets for this exercise yet.</p>
+          <p className="font-semibold text-ink">
+            {range === "all"
+              ? "No completed working sets for this exercise yet."
+              : `No completed working sets in the ${progressRangeLabel(range).toLowerCase()}.`}
+          </p>
           <p className="mt-1">
-            Warm-up, drop, failure and incomplete sets never count as working sets. Complete a normal working
-            set for {selectedSnapshot.name} to see trends and records.
+            {range === "all"
+              ? `Warm-up, drop, failure and incomplete sets never count as working sets. Complete a normal working set for ${selectedSnapshot.name} to see trends and records.`
+              : `Try a wider date range or complete a normal working set for ${selectedSnapshot.name}. Warm-up, drop, failure and incomplete sets are excluded.`}
           </p>
         </div>
       ) : (
@@ -439,7 +465,9 @@ export default async function ProgressPage({
             <div className="surface-card p-4">
               <p className="eyebrow">Sessions</p>
               <p className="mt-1.5 font-mono text-2xl font-bold">{progress.sessionCount}</p>
-              <p className="mt-0.5 text-xs text-muted">One observation per workout</p>
+              <p className="mt-0.5 text-xs text-muted">
+                {progressRangeLabel(range)} · one observation per workout
+              </p>
             </div>
             <div className="surface-card p-4">
               <p className="eyebrow">Latest e1RM</p>
@@ -485,7 +513,8 @@ export default async function ProgressPage({
                     Estimated 1RM trend
                   </h2>
                   <p className="mt-0.5 text-xs text-muted">
-                    Best Epley estimate per session · {units} · completed working sets only
+                    Best Epley estimate per session · {units} · {progressRangeLabel(range)} · completed
+                    working sets only
                   </p>
                 </div>
                 {progress.e1rmUnsupportedReason ? null : (
@@ -520,7 +549,8 @@ export default async function ProgressPage({
                     Working-set volume
                   </h2>
                   <p className="mt-0.5 text-xs text-muted">
-                    Load × reps per session · {units} · unknown when no eligible set
+                    Load × reps per session · {units} · {progressRangeLabel(range)} · unknown when no
+                    eligible set
                   </p>
                 </div>
                 {progress.volumeUnsupportedReason ? null : (
@@ -553,8 +583,9 @@ export default async function ProgressPage({
               Session-by-session values
             </h2>
             <p className="mt-1 text-xs text-muted">
-              Accessible table alternative for both charts. Each row is one completed workout; duplicate
-              exercise entries in the same workout are combined into one observation.
+              Accessible table alternative for both charts ({progressRangeLabel(range)}). Each row is one
+              completed workout; duplicate exercise entries in the same workout are combined into one
+              observation.
             </p>
             <div className="mt-3 overflow-x-auto">
               <table className="w-full min-w-[680px] text-left text-sm">
@@ -710,6 +741,7 @@ export default async function ProgressPage({
           action="/progress"
           className="surface-card mt-4 grid gap-3 p-4 md:grid-cols-2 md:p-5 xl:grid-cols-4"
         >
+          <input type="hidden" name="range" value={range} />
           <label className="grid gap-1.5 text-xs font-semibold text-muted">
             Exercise
             <select name="exercise" defaultValue={selectedRef.key} className="field-input">
@@ -823,7 +855,7 @@ export default async function ProgressPage({
               Update comparison
             </button>
             <Link
-              href={`/progress?exercise=${encodeURIComponent(selectedRef.key)}&factor=${factorId}`}
+              href={`/progress?exercise=${encodeURIComponent(selectedRef.key)}&factor=${factorId}${range === "all" ? "" : `&range=${range}`}`}
               className={buttonVariants({ variant: "ghost" })}
             >
               Reset filters

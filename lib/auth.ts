@@ -37,6 +37,17 @@ export function createAuth(db: AppDb, options: CreateAuthOptions = {}) {
       expiresIn: 60 * 60 * 24 * 30,
       updateAge: 60 * 60 * 24,
     },
+    rateLimit: {
+      // In-memory per-instance limiter for auth endpoints in production.
+      // Multi-instance deployments should use a shared store (see README).
+      enabled: process.env.NODE_ENV === "production",
+      window: 60,
+      max: 120,
+      customRules: {
+        "/sign-in/email": { window: 60, max: 10 },
+        "/sign-up/email": { window: 60, max: 10 },
+      },
+    },
     user: {
       // Required for the settings page's password-confirmed account deletion flow.
       deleteUser: { enabled: true },

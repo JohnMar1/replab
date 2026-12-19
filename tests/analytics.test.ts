@@ -20,6 +20,7 @@ import {
   volumeUnsupportedReason,
   weeklyFrequency,
 } from "@/lib/analytics/engine";
+import { compareWorkoutWithPrevious } from "@/lib/analytics/comparison";
 import {
   buildContextExplorer,
   contextFactors,
@@ -27,6 +28,13 @@ import {
   normalizeExplorerFilters,
   outcomesForMetric,
 } from "@/lib/analytics/context";
+import { previousExerciseReferences } from "@/lib/analytics/reference";
+import {
+  normalizeProgressRange,
+  PROGRESS_RANGE_OPTIONS,
+  progressRangeLabel,
+  progressRangeStart,
+} from "@/lib/analytics/ranges";
 import { loadSampleWorkouts } from "@/lib/analytics/sample";
 import { filterHistoryWorkouts, normalizeHistoryQuery, sessionsByLocalDate } from "@/lib/workouts/history";
 import type { AnalyticsExercise, AnalyticsSet, AnalyticsWorkout } from "@/lib/analytics/types";
@@ -399,6 +407,331 @@ describe("analytics: personal records and progress series", () => {
     expect(pullupProgress.e1rmUnsupportedReason).not.toBeNull();
     expect(pullupProgress.volumeUnsupportedReason).not.toBeNull();
     expect(pullupProgress.latestE1rm).toBeNull();
+  });
+
+  it("filters progress points by an inclusive date-range start", () => {
+    const older = benchWorkout({ id: "older", startAt: "2026-01-10T18:00:00.000Z", load: 70 });
+    const recent = benchWorkout({ id: "recent", startAt: "2026-11-20T18:00:00.000Z", load: 85 });
+    const key = exerciseComparableKey(older.exercises[0]);
+
+    const allTime = buildExerciseProgress([older, recent], key)!;
+    expect(allTime.sessionCount).toBe(2);
+
+    const since = progressRangeStart("90", new Date("2026-12-01T12:00:00.000Z"))!;
+    const windowed = buildExerciseProgress([older, recent], key, { since })!;
+    expect(windowed.points.map((point) => point.workoutId)).toEqual(["recent"]);
+    expect(windowed.sessionCount).toBe(1);
+    expect(windowed.latestE1rm).toBeCloseTo(85 * (1 + 5 / 30), 6);
+
+    const empty = buildExerciseProgress([older], key, {
+      since: progressRangeStart("30", new Date("2026-12-01T12:00:00.000Z")),
+    });
+    expect(empty).toBeNull();
+  });
+});
+
+describe("analytics: progress date-range presets", () => {
+  const now = new Date("2026-12-19T12:00:00.000Z");
+
+  it("normalizes unknown or missing range parameters to all time", () => {
+    expect(normalizeProgressRange("30")).toBe("30");
+    expect(normalizeProgressRange("365")).toBe("365");
+    expect(normalizeProgressRange("all")).toBe("all");
+    expect(normalizeProgressRange(undefined)).toBe("all");
+    expect(normalizeProgressRange("7")).toBe("all");
+    expect(normalizeProgressRange("bogus")).toBe("all");
+  });
+
+  it("computes inclusive start bounds only for finite ranges", () => {
+    expect(progressRangeStart("all", now)).toBeNull();
+    expect(progressRangeStart("30", now)?.toISOString()).toBe("2026-11-19T12:00:00.000Z");
+    expect(progressRangeStart("90", now)?.toISOString()).toBe("2026-09-20T12:00:00.000Z");
+    expect(progressRangeStart("180", now)?.toISOString()).toBe("2026-06-22T12:00:00.000Z");
+    expect(progressRangeStart("365", now)?.toISOString()).toBe("2025-12-19T12:00:00.000Z");
+  });
+
+  it("labels every preset and falls back to all time", () => {
+    expect(PROGRESS_RANGE_OPTIONS.map((option) => option.value)).toEqual([
+      "all",
+      "30",
+      "90",
+      "180",
+      "365",
+    ]);
+    expect(progressRangeLabel("90")).toBe("Last 90 days");
+    expect(progressRangeLabel("all")).toBe("All time");
+  });
+});
+
+describe("analytics: previous-session comparison", () => {
+  it("compares each exercise with the most recent earlier comparable completed session", () => {
+    const first = makeWorkout({
+      id: "first",
+      title: "Push A",
+      startAt: "2026-11-01T18:00:00.000Z",
+      exercises: [makeExercise("bench", BENCH, [makeSet({ actualLoadKg: 80, actualReps: 5 })])],
+    });
+    const middle = makeWorkout({
+      id: "middle",
+      title: "Push B",
+      startAt: "2026-11-08T18:00:00.000Z",
+      exercises: [
+        makeExercise("bench", BENCH, [
+          makeSet({ actualLoadKg: 85, actualReps: 5 }),
+          makeSet({ actualLoadKg: 85, actualReps: 4 }),
+          makeSet({ actualLoadKg: 100, actualReps: 5, setType: "warmup" }),
+        ]),
+        makeExercise("row", snapshot("load", "total", "Barbell row"), [
+          makeSet({ actualLoadKg: 60, actualReps: 8 }),
+        ]),
+      ],
+    });
+    const current = makeWorkout({
+      id: "current",
+      title: "Push C",
+      startAt: "2026-11-15T18:00:00.000Z",
+      exercises: [
+        makeExercise("bench", BENCH, [
+          makeSet({ actualLoadKg: 90, actualReps: 5 }),
+          makeSet({ actualLoadKg: 90, actualReps: 4 }),
+          makeSet({ actualLoadKg: 90, actualReps: 3 }),
+        ]),
+      ],
+    });
+    const later = makeWorkout({
+      id: "later",
+      title: "Push D",
+      startAt: "2026-11-22T18:00:00.000Z",
+      exercises: [makeExercise("bench", BENCH, [makeSet({ actualLoadKg: 120, actualReps: 5 })])],
+    });
+    const abandoned = makeWorkout({
+      id: "abandoned",
+      title: "Abandoned",
+      status: "abandoned",
+      endAt: null,
+      startAt: "2026-11-12T18:00:00.000Z",
+      exercises: [makeExercise("bench", BENCH, [makeSet({ actualLoadKg: 130, actualReps: 5 })])],
+    });
+    const active = makeWorkout({
+      id: "active",
+      title: "Active",
+      status: "active",
+      endAt: null,
+      startAt: "2026-11-13T18:00:00.000Z",
+      exercises: [makeExercise("bench", BENCH, [makeSet({ actualLoadKg: 140, actualReps: 5 })])],
+    });
+    const noWorkingSets = makeWorkout({
+      id: "warmups-only",
+      title: "Warm-ups",
+      startAt: "2026-11-14T18:00:00.000Z",
+      exercises: [
+        makeExercise("bench", BENCH, [makeSet({ actualLoadKg: 40, actualReps: 10, setType: "warmup" })]),
+      ],
+    });
+
+    const comparisons = compareWorkoutWithPrevious(
+      [first, middle, current, later, abandoned, active, noWorkingSets],
+      "current",
+    );
+    expect(comparisons).toHaveLength(1);
+
+    const bench = comparisons[0];
+    expect(bench.name).toBe("Barbell bench press");
+    expect(bench.previous?.workoutId).toBe("middle");
+    expect(bench.previous?.workoutTitle).toBe("Push B");
+    expect(bench.previous?.workingSetCount).toBe(2);
+    expect(bench.current.workingSetCount).toBe(3);
+    expect(bench.workingSetDelta).toBe(1);
+    // Current best Epley: 90×5 = 105. Previous: 85×5 = 99.17.
+    expect(bench.current.e1rm).toBeCloseTo(105, 6);
+    expect(bench.previous?.e1rm).toBeCloseTo(85 * (1 + 5 / 30), 6);
+    expect(bench.e1rmDelta).toBeCloseTo(105 - 85 * (1 + 5 / 30), 6);
+    // Current volume: 90×5 + 90×4 + 90×3 = 1080. Previous: 85×5 + 85×4 = 765.
+    expect(bench.current.volumeKg).toBe(1080);
+    expect(bench.previous?.volumeKg).toBe(765);
+    expect(bench.volumeDeltaKg).toBe(315);
+    expect(bench.e1rmUnsupportedReason).toBeNull();
+    expect(bench.volumeUnsupportedReason).toBeNull();
+  });
+
+  it("reports first sessions, unsupported metrics and unknown conventions honestly", () => {
+    const reps = snapshot("reps", null, "Pull-up");
+    const unknownConvention = snapshot("load", null, "Legacy lift");
+    const workout = makeWorkout({
+      id: "current",
+      startAt: "2026-11-20T18:00:00.000Z",
+      exercises: [
+        makeExercise("pullup", reps, [makeSet({ actualReps: 10 })]),
+        makeExercise("legacy", unknownConvention, [makeSet({ actualLoadKg: 50, actualReps: 5 })]),
+        makeExercise("bench", BENCH, [makeSet({ actualLoadKg: 80, actualReps: 5 })]),
+      ],
+    });
+    const earlier = makeWorkout({
+      id: "earlier",
+      startAt: "2026-11-10T18:00:00.000Z",
+      exercises: [makeExercise("bench", BENCH, [makeSet({ actualLoadKg: 75, actualReps: 5 })])],
+    });
+    // Same exercise with a different load convention is not comparable.
+    const differentConvention = makeWorkout({
+      id: "db",
+      startAt: "2026-11-12T18:00:00.000Z",
+      exercises: [
+        makeExercise("legacy", snapshot("load", "per_dumbbell", "Legacy lift"), [
+          makeSet({ actualLoadKg: 20, actualReps: 8 }),
+        ]),
+      ],
+    });
+
+    const comparisons = compareWorkoutWithPrevious([workout, earlier, differentConvention], "current");
+    expect(comparisons).toHaveLength(3);
+
+    const pullup = comparisons.find((entry) => entry.name === "Pull-up")!;
+    expect(pullup.previous).toBeNull();
+    expect(pullup.workingSetDelta).toBe(0);
+    expect(pullup.current.e1rm).toBeNull();
+    expect(pullup.current.volumeKg).toBeNull();
+    expect(pullup.e1rmUnsupportedReason).not.toBeNull();
+    expect(pullup.volumeUnsupportedReason).not.toBeNull();
+
+    const legacy = comparisons.find((entry) => entry.name === "Legacy lift")!;
+    expect(legacy.previous).toBeNull();
+    expect(legacy.e1rmUnsupportedReason).toContain("convention");
+    expect(legacy.volumeUnsupportedReason).toContain("convention");
+
+    const bench = comparisons.find((entry) => entry.name === "Barbell bench press")!;
+    expect(bench.previous?.workoutId).toBe("earlier");
+    expect(bench.e1rmDelta).not.toBeNull();
+    expect(bench.volumeDeltaKg).toBe(80 * 5 - 75 * 5);
+  });
+
+  it("returns nothing for unknown workouts and ignores workouts without working sets", () => {
+    const workout = makeWorkout({
+      id: "current",
+      startAt: "2026-11-20T18:00:00.000Z",
+      exercises: [
+        makeExercise("bench", BENCH, [
+          makeSet({ actualLoadKg: 80, actualReps: 5, setType: "warmup" }),
+          makeSet({ actualLoadKg: 80, actualReps: 5, completedAt: null }),
+        ]),
+      ],
+    });
+    expect(compareWorkoutWithPrevious([workout], "missing")).toEqual([]);
+    expect(compareWorkoutWithPrevious([workout], "current")).toEqual([]);
+  });
+});
+
+describe("analytics: read-only previous exercise references", () => {
+  it("returns the latest earlier working sets by comparable key", () => {
+    const older = makeWorkout({
+      id: "older",
+      title: "Push A",
+      startAt: "2026-11-01T18:00:00.000Z",
+      exercises: [makeExercise("bench", BENCH, [makeSet({ actualLoadKg: 75, actualReps: 5 })])],
+    });
+    const latest = makeWorkout({
+      id: "latest",
+      title: "Push B",
+      startAt: "2026-11-08T18:00:00.000Z",
+      timezone: "America/New_York",
+      exercises: [
+        makeExercise("bench", BENCH, [
+          makeSet({ actualLoadKg: 40, actualReps: 10, setType: "warmup" }),
+          makeSet({ actualLoadKg: 82.5, actualReps: 6, actualRpe: 8 }),
+          makeSet({ actualLoadKg: 82.5, actualReps: 5, setType: "failure" }),
+        ]),
+        makeExercise("bench", BENCH, [makeSet({ actualLoadKg: 80, actualReps: 8 })], {
+          loggedPosition: 1,
+        }),
+      ],
+    });
+    const warmupsOnly = makeWorkout({
+      id: "warmups",
+      title: "Light day",
+      startAt: "2026-11-12T18:00:00.000Z",
+      exercises: [
+        makeExercise("bench", BENCH, [makeSet({ actualLoadKg: 40, actualReps: 10, setType: "warmup" })]),
+      ],
+    });
+    const active = makeWorkout({
+      id: "active",
+      title: "Current",
+      status: "active",
+      endAt: null,
+      startAt: "2026-11-20T18:00:00.000Z",
+      exercises: [makeExercise("bench", BENCH, [makeSet({ actualLoadKg: 90, actualReps: 5 })])],
+    });
+    const abandoned = makeWorkout({
+      id: "abandoned",
+      title: "Abandoned",
+      status: "abandoned",
+      endAt: null,
+      startAt: "2026-11-10T18:00:00.000Z",
+      exercises: [makeExercise("bench", BENCH, [makeSet({ actualLoadKg: 95, actualReps: 5 })])],
+    });
+    const future = makeWorkout({
+      id: "future",
+      title: "Future",
+      startAt: "2026-11-25T18:00:00.000Z",
+      exercises: [makeExercise("bench", BENCH, [makeSet({ actualLoadKg: 100, actualReps: 5 })])],
+    });
+
+    const references = previousExerciseReferences(
+      [older, latest, warmupsOnly, active, abandoned, future],
+      { before: active.startAt, excludeWorkoutId: active.id },
+    );
+    const key = exerciseComparableKey(active.exercises[0]);
+    expect(Object.keys(references)).toEqual([key]);
+    const reference = references[key];
+    expect(reference.workoutId).toBe("latest");
+    expect(reference.workoutTitle).toBe("Push B");
+    expect(reference.timezone).toBe("America/New_York");
+    expect(reference.dateKey).toBe("2026-11-08");
+    expect(reference.sets).toHaveLength(2);
+    expect(reference.sets[0]).toEqual({
+      actualLoadKg: 82.5,
+      actualReps: 6,
+      actualRpe: 8,
+      durationSeconds: null,
+      distanceM: null,
+    });
+    expect(reference.sets[1].actualLoadKg).toBe(80);
+  });
+
+  it("keeps load conventions separate and ignores invalid cutoffs", () => {
+    const dbPress = makeWorkout({
+      id: "db",
+      startAt: "2026-11-01T18:00:00.000Z",
+      exercises: [
+        makeExercise("press", snapshot("load", "per_dumbbell", "Shoulder press"), [
+          makeSet({ actualLoadKg: 25, actualReps: 8 }),
+        ]),
+      ],
+    });
+    const barbellPress = makeWorkout({
+      id: "bb",
+      startAt: "2026-11-02T18:00:00.000Z",
+      exercises: [
+        makeExercise("press", snapshot("load", "total", "Shoulder press"), [
+          makeSet({ actualLoadKg: 50, actualReps: 5 }),
+        ]),
+      ],
+    });
+    const active = makeWorkout({
+      id: "active",
+      status: "active",
+      endAt: null,
+      startAt: "2026-11-20T18:00:00.000Z",
+      exercises: [makeExercise("press", snapshot("load", "total", "Shoulder press"), [])],
+    });
+    const references = previousExerciseReferences([dbPress, barbellPress, active], {
+      before: active.startAt,
+    });
+    expect(Object.keys(references)).toHaveLength(2);
+    expect(Object.values(references).map((reference) => reference.workoutId).sort()).toEqual([
+      "bb",
+      "db",
+    ]);
+    expect(previousExerciseReferences([dbPress], { before: "not-a-date" })).toEqual({});
   });
 });
 

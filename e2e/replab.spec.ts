@@ -142,6 +142,8 @@ test("full training journey: routine, workout, offline draft recovery, analytics
   await finishDialog.getByRole("button", { name: "Finish workout" }).click();
   await expect(page).toHaveURL(new RegExp(`/workouts/${workoutId}\\?finished=1$`));
   await expect(page.getByText("Workout finished and saved to your history.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Compared with previous session" })).toBeVisible();
+  await expect(page.getByText("First recorded session for this exercise")).toBeVisible();
 
   await page.getByRole("link", { name: "History", exact: true }).click();
   await expect(page).toHaveURL(/\/history$/);
@@ -159,6 +161,15 @@ test("full training journey: routine, workout, offline draft recovery, analytics
   await expect(page.getByText("All rows: Your log (no sample data)")).toBeVisible();
   await expect(page.getByText("Insufficient observations").first()).toBeVisible();
   await expect(page.getByText("fewer than 3 per group = insufficient")).toBeVisible();
+
+  // Date-range presets filter the exercise charts without changing observation rules.
+  await expect(page.getByLabel("Date range")).toHaveValue("all");
+  await page.getByLabel("Date range").selectOption("30");
+  await page.getByRole("button", { name: "View exercise" }).click();
+  await expect(page).toHaveURL(/\/progress\?exercise=[^&]+&range=30$/);
+  await expect(page.getByLabel("Date range")).toHaveValue("30");
+  await expect(page.getByText(/Last 30 days · one observation per workout/)).toBeVisible();
+  await expect(page.getByRole("table").first()).toContainText("Upper A");
 
   // Define and inspect a versioned observational experiment.
   await page.getByRole("link", { name: "Experiments", exact: true }).click();
@@ -279,12 +290,33 @@ async function expectNoHorizontalOverflow(page: Page, label: string): Promise<vo
   expect(overflow, `${label} overflows a 320px viewport horizontally`).toBeLessThanOrEqual(1);
 }
 
-test("public pages fit a narrow 320px mobile viewport", async ({ page }) => {
+test("public pages fit a narrow 320px mobile viewport and PWA fallback is served", async ({
+  page,
+  request,
+}) => {
   await page.setViewportSize({ width: 320, height: 568 });
-  for (const route of ["/", "/demo", "/sign-in", "/sign-up"]) {
+  for (const route of ["/", "/demo", "/sign-in", "/sign-up", "/offline"]) {
     await page.goto(route);
     await expectNoHorizontalOverflow(page, route);
   }
+  await page.goto("/offline");
+  await expect(page.getByRole("heading", { name: "You are offline" })).toBeVisible();
+
+  const manifest = await request.get("/manifest.webmanifest");
+  expect(manifest.ok()).toBe(true);
+  expect(await manifest.text()).toContain("RepLab");
+
+  const worker = await request.get("/sw.js");
+  expect(worker.ok()).toBe(true);
+  expect(worker.headers()["content-type"] ?? "").toContain("javascript");
+  expect(await worker.text()).toContain("replab-v1");
+
+  await page.goto("/");
+  await expect
+    .poll(() =>
+      page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length),
+    )
+    .toBeGreaterThan(0);
 });
 
 test("signed-in tabs fit mobile 320px and tablet 768px viewports", async ({ page }) => {

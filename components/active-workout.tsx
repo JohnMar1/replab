@@ -26,11 +26,14 @@ import { RestTimerBar, useRestTimer } from "@/components/rest-timer";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
+import { exerciseComparableKey } from "@/lib/analytics/engine";
+import type { PreviousExerciseReference } from "@/lib/analytics/reference";
 import type { CheckInDTO } from "@/lib/context/check-ins";
 import type { WorkoutDetail } from "@/lib/workouts/service";
 import {
   displayInputFromKg,
   formatSeconds,
+  formatSetResult,
   formatTargetSummary,
   kgFromDisplayInput,
   parseInputNumber,
@@ -51,7 +54,7 @@ import type {
   SetType,
   Units,
 } from "@/lib/types";
-import { formatDateTime } from "@/lib/utils";
+import { formatDate, formatDateTime } from "@/lib/utils";
 
 /* -------------------------------------------------------------------------- */
 /* Types                                                                      */
@@ -671,6 +674,7 @@ function ExerciseCard({
   units,
   noteOpen,
   removeConfirm,
+  previous,
   onUpdate,
   onMove,
   onReplace,
@@ -689,6 +693,7 @@ function ExerciseCard({
   units: Units;
   noteOpen: Record<string, boolean>;
   removeConfirm: boolean;
+  previous: PreviousExerciseReference | null;
   onUpdate: (patch: Partial<DraftExercise>) => void;
   onMove: (direction: -1 | 1) => void;
   onReplace: () => void;
@@ -780,6 +785,25 @@ function ExerciseCard({
       ) : null}
 
       <div className="grid gap-3 px-4 py-3.5">
+        {previous ? (
+          <div className="rounded-lg border border-line bg-bg px-3 py-2 text-xs leading-relaxed text-muted">
+            <p className="font-semibold text-ink">
+              Last time · {formatDate(previous.date, previous.timezone)} · {previous.workoutTitle}
+            </p>
+            <p className="mt-0.5 break-words font-mono text-[0.7rem] text-ink">
+              {previous.sets
+                .slice(0, 5)
+                .map((set) => formatSetResult(set, snapshot, units))
+                .join(" · ")}
+              {previous.sets.length > 5 ? ` · +${previous.sets.length - 5} more sets` : ""}
+            </p>
+            <p className="mt-0.5 text-[0.66rem]">
+              Read-only reference from completed working sets; not counted as this session&apos;s
+              results.
+            </p>
+          </div>
+        ) : null}
+
         <div className="grid gap-2 sm:grid-cols-[minmax(0,9rem)_minmax(0,1fr)]">
           <MetricField
             label="Rest after set (sec)"
@@ -842,6 +866,7 @@ export function ActiveWorkout({
   exerciseOptions,
   autoOpenCheckIn = false,
   mode = "active",
+  previousReferences = {},
 }: {
   workout: WorkoutDetail;
   initialCheckIn: CheckInDTO | null;
@@ -849,6 +874,8 @@ export function ActiveWorkout({
   exerciseOptions: ExercisePickerOption[];
   autoOpenCheckIn?: boolean;
   mode?: "active" | "edit";
+  /** Read-only hints keyed by comparable exercise key; never saved as results. */
+  previousReferences?: Record<string, PreviousExerciseReference>;
 }) {
   const workoutId = workout.id;
   const isEditMode = mode === "edit";
@@ -1900,6 +1927,7 @@ export function ActiveWorkout({
               units={units}
               noteOpen={noteOpen}
               removeConfirm={removeConfirmId === exercise.id}
+              previous={previousReferences[exerciseComparableKey(exercise)] ?? null}
               onUpdate={(patch) => updateExercise(exercise.id, patch)}
               onMove={(direction) => moveExercise(exercise.id, direction)}
               onReplace={() => {
