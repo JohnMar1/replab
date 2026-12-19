@@ -1,6 +1,6 @@
 # RepLab Implementation Roadmap
 
-**Status date:** 2026-12-18  
+**Status date:** 2026-12-19  
 **Source of truth:** [`docs/spec.md`](./spec.md) (v0.1 draft)
 
 This document records the audit of the existing proof of concept, the architectural
@@ -245,3 +245,26 @@ What exists today:
   set rows, clipped headers/frequency labels and tiny standalone tap targets. E2E now
   asserts no horizontal overflow on public pages at 320px and signed-in tabs at 320px
   and 768px.
+
+### M7 — Specification verification pass (done)
+
+- Full section-by-section audit recorded in [`docs/spec-compliance.md`](./spec-compliance.md),
+  including remaining gaps, deliberate API deviations and unverified operations
+  (licence selection, public HTTPS deployment, Docker runtime, check-in timing study).
+- Completed workout detail now compares each exercise with the most recent earlier
+  comparable completed session (`lib/analytics/comparison.ts`,
+  `components/previous-session-comparison.tsx`), showing descriptive deltas in estimated
+  1RM, working-set volume and working-set count, or honest first-session/unsupported
+  labels. Active and edit workout screens show a read-only "Last time" reference from
+  completed working sets (`lib/analytics/reference.ts`).
+- Progress charts and session table accept date-range presets (`all`, 30, 90, 180, 365
+  days) through a pure helper (`lib/analytics/ranges.ts`) and `buildExerciseProgress`
+  `since` filtering; the range survives explorer filter submissions and shows in empty
+  states and table captions.
+- PWA MVP closed: production-only service worker (`public/sw.js`) with network-first
+  navigations, `/offline` fallback page and cache-first immutable assets; it never
+  caches API responses or private HTML. Better Auth rate limiting enabled in production
+  with stricter rules for sign-in/sign-up (in-memory; documented as per-instance).
+- Tests: analytics comparison, previous-reference and date-range tests added (68 tests
+  total); E2E covers the comparison section on finish, range-filtered progress, offline
+  fallback/manifest/service-worker serving and registration.

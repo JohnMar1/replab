@@ -9,7 +9,9 @@ comparisons — never causal claims.
 
 This repository contains the production MVP built from
 [`docs/spec.md`](docs/spec.md). Implementation progress and acceptance criteria are
-tracked in [`docs/roadmap.md`](docs/roadmap.md).
+tracked in [`docs/roadmap.md`](docs/roadmap.md); the section-by-section audit against
+the specification, including remaining gaps, lives in
+[`docs/spec-compliance.md`](docs/spec-compliance.md).
 
 ## Stack
 
@@ -41,11 +43,16 @@ Create an account at `/sign-up`, or explore the synthetic data preview at `/demo
 
 Once you have finished sessions, `/history` lists and filters them with a local-timezone
 calendar, and `/progress` shows estimated 1RM trends, working-set volume, session
-frequency, personal records and the observational context explorer. Completed workouts
-can be edited from their detail page; deleting a workout cascades its exercises, sets
-and attached check-in. The explorer reports sample sizes, missing/excluded counts and
-caveats, hides differences until both groups have at least 3 observations, and treats
-every result as descriptive rather than causal.
+frequency, personal records and the observational context explorer. Progress lets you
+pick an exercise and a date range (all time or last 30/90/180/365 days) for the charts
+and session table. Each exercise card in an active or edited workout shows a read-only
+"Last time" reference from the latest earlier comparable session, and completed workout
+details compare each exercise with its previous comparable session (estimated 1RM,
+working-set volume and working-set count). Completed workouts can be edited from their
+detail page; deleting a workout cascades its exercises, sets and attached check-in. The
+explorer reports sample sizes, missing/excluded counts and caveats, hides differences
+until both groups have at least 3 observations, and treats every result as descriptive
+rather than causal.
 
 `/experiments` lets you register an observational question over an exercise,
 context factor, outcome, optional filters, target observation count and date
@@ -70,8 +77,11 @@ fails offline, the draft is restored after reload only when it matches the serve
 version, and saving retries when connectivity returns; drafts are cleared when a
 workout is finished, abandoned, edited to completion, resolved after a conflict,
 signed out, or the account is deleted. The app includes keyboard skip navigation, a
-web manifest/icon, and app-wide offline notices. `GET /api/health` is a lightweight
-readiness probe (`select 1`, `no-store`, 200/503) for container and proxy checks.
+web manifest/icon, a production-only service worker (`public/sw.js`) that serves a
+static `/offline` fallback for failed navigations and caches immutable assets without
+caching API responses or private HTML, and app-wide offline notices. Full offline write
+queues remain P1. `GET /api/health` is a lightweight readiness probe (`select 1`,
+`no-store`, 200/503) for container and proxy checks.
 
 ### Configuration
 
@@ -126,8 +136,8 @@ drizzle/            committed SQL migrations
 scripts/            migration CLI and isolated E2E server
 tests/              Vitest unit and integration tests
 e2e/                Playwright end-to-end journey tests
-docs/               specification, roadmap and self-hosting guide
-public/             static icons and assets
+docs/               specification, roadmap, compliance analysis and self-hosting guide
+public/             static icons, assets and the service worker
 demo/               legacy static proof-of-concept demo (retired at parity)
 ```
 
@@ -142,6 +152,10 @@ demo/               legacy static proof-of-concept demo (retired at parity)
 - At most one active workout per user is enforced by a partial unique index.
 - At most one check-in per workout is enforced by a unique index; `null` context
   fields mean unknown and are never treated as zero.
+- API responses set `Cache-Control: no-store`; state-changing handlers validate
+  same-origin requests; Better Auth rate limiting is enabled in production for the
+  sign-in and sign-up endpoints (in-memory per process - use shared storage or an
+  edge limiter for multi-instance deployments).
 - Synthetic sample records keep the `sample-` identifier prefix and are never written
   to user-owned tables.
 
@@ -158,11 +172,12 @@ Tests run against an in-memory PGlite database with the committed migrations app
 The original analytics guardrail tests (Epley e1RM eligibility, one observation per
 workout, sample-size gating, missing-context handling) remain in place, alongside
 integration tests for auth isolation, routines, workout autosave, check-ins, completed
-workout editing/deletion, the analytics/context explorer engine and observational
-experiments (timing labels, criteria versioning, membership traceability, sample-size
-gating, archive/repeat and ownership isolation), and privacy controls (versioned
-JSON/CSV exports with formula-injection escaping, consent grant/withdraw history,
-bulk check-in deletion and account cascade deletion).
+workout editing/deletion, the analytics/context explorer engine, previous-session
+comparisons and date-range filtering, observational experiments (timing labels,
+criteria versioning, membership traceability, sample-size gating, archive/repeat and
+ownership isolation), and privacy controls (versioned JSON/CSV exports with
+formula-injection escaping, consent grant/withdraw history, bulk check-in deletion and
+account cascade deletion).
 
 End-to-end tests use Playwright with Chromium (`npx playwright install chromium` once):
 
@@ -174,10 +189,11 @@ npm run test:e2e
 isolated PGlite directory at `.data/e2e-pglite` (never your development data), applies
 migrations, and serves the production build on `http://127.0.0.1:3100`. The journey
 covers sign-up, keyboard skip link, routine creation, check-in, autosave, offline draft
-recovery, finish/history, progress caveats, versioned experiment membership, consent
-history, JSON/CSV exports, bulk check-in deletion, sign-out draft clearing and
-password-confirmed account deletion. It also checks that public pages and signed-in tabs
-do not overflow horizontally at 320px mobile and 768px tablet widths.
+recovery, finish/history, default and range-filtered progress charts, versioned
+experiment membership, consent history, JSON/CSV exports, bulk check-in deletion,
+sign-out draft clearing and password-confirmed account deletion. It also checks the
+offline fallback page, manifest and service-worker registration, and that public pages
+and signed-in tabs do not overflow horizontally at 320px mobile and 768px tablet widths.
 
 ## License
 
