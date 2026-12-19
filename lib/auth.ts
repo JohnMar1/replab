@@ -4,12 +4,11 @@ import { nextCookies } from "better-auth/next-js";
 import type { AppDb } from "./db";
 import { getDb } from "./db";
 import * as schema from "./db/schema";
-
-/**
- * Development-only fallback secret. Production deployments must set
- * BETTER_AUTH_SECRET (see .env.example).
- */
-const DEVELOPMENT_SECRET = "replab-local-development-secret-not-for-production-use";
+import {
+  isProductionRuntime,
+  validateAuthBaseUrl,
+  validateAuthSecret,
+} from "./env";
 
 export interface CreateAuthOptions {
   secret?: string;
@@ -18,10 +17,46 @@ export interface CreateAuthOptions {
   nextCookies?: boolean;
 }
 
+function resolveProductionOption<T>(
+  explicit: T | undefined,
+  resolve: (production: boolean) => { value: T | null; issue: { message: string } | null },
+  production: boolean,
+  label: string,
+): T {
+  if (explicit !== undefined) return explicit;
+  const result = resolve(production);
+  if (result.issue || result.value === null) {
+    throw new Error(
+      `Invalid RepLab auth configuration: ${result.issue?.message ?? `${label} is missing.`}`,
+    );
+  }
+  return result.value;
+}
+
 export function createAuth(db: AppDb, options: CreateAuthOptions = {}) {
+  const production = isProductionRuntime(process.env);
+  const secret = resolveProductionOption(
+    options.secret,
+    (isProd) => {
+      const result = validateAuthSecret(process.env.BETTER_AUTH_SECRET, isProd);
+      return { value: result.secret, issue: result.issue };
+    },
+    production,
+    "BETTER_AUTH_SECRET",
+  );
+  const baseURL = resolveProductionOption(
+    options.baseURL,
+    (isProd) => {
+      const result = validateAuthBaseUrl(process.env.BETTER_AUTH_URL, isProd);
+      return { value: result.url, issue: result.issue };
+    },
+    production,
+    "BETTER_AUTH_URL",
+  );
+
   return betterAuth({
-    secret: options.secret ?? process.env.BETTER_AUTH_SECRET ?? DEVELOPMENT_SECRET,
-    baseURL: options.baseURL ?? process.env.BETTER_AUTH_URL ?? "http://localhost:3000",
+    secret,
+    baseURL,
     database: drizzleAdapter(db, {
       provider: "pg",
       schema,

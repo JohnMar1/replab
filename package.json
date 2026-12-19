@@ -8,14 +8,15 @@
     "dev": "npm run db:migrate && next dev",
     "dev:legacy": "node demo/server.js",
     "build": "next build",
-    "start": "npm run db:migrate && next start",
+    "start": "npm run db:migrate && npm run preflight && next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "npm run build && playwright test",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "tsx scripts/migrate.ts"
+    "db:migrate": "tsx scripts/migrate.ts",
+    "preflight": "tsx scripts/preflight.ts --production"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",

@@ -28,7 +28,8 @@ services:
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
       NODE_ENV: production
     ports:
-      - "${APP_PORT:-3000}:3000"
+      # Bound to loopback by default so a reverse proxy on the same host terminates TLS.
+      - "${APP_HOST:-127.0.0.1}:${APP_PORT:-3000}:3000"
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then((res)=>process.exit(res.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s

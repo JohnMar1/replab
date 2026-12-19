@@ -47,10 +47,14 @@ docker compose ps
 docker compose logs -f app
 ```
 
-The app container runs `npm run start`, which applies committed SQL migrations and
-seeds the built-in exercise catalog before starting Next.js. `docker compose` waits
-for PostgreSQL's health check first, and the app container exposes its own health
-check through `/api/health`.
+The app container runs `npm run start`, which applies committed SQL migrations, seeds the
+built-in exercise catalog, runs the production environment preflight and then starts
+Next.js. `docker compose` waits for PostgreSQL's health check first, and the app container
+exposes its own health check through `/api/health`. The app port is bound to
+`127.0.0.1` by default so a reverse proxy on the host can terminate TLS.
+
+For a step-by-step public HTTPS deployment with Caddy, DNS, smoke checks, upgrades and
+rollback, see [`deployment.md`](./deployment.md).
 
 ### Updating
 

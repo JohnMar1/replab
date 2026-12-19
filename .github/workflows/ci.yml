@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Lint, typecheck, unit and E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - name: Upload Playwright artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-artifacts
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  docker-postgres:
+    name: Docker Compose, PostgreSQL migrations and health
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      POSTGRES_PASSWORD: ci_replab_db_password
+      BETTER_AUTH_SECRET: ci-only-replab-secret-0123456789abcdef0123456789abcdef
+      BETTER_AUTH_URL: http://localhost:3000
+      APP_PORT: "3000"
+      APP_HOST: 127.0.0.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
+      - name: Build, migrate, seed, smoke auth and verify health against PostgreSQL
+        run: |
+          set -euo pipefail
+          docker compose up -d --build --wait --wait-timeout 240
+          docker compose ps
+          curl -fsS http://127.0.0.1:3000/api/health
+          demo_status=$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/demo)
+          test "$demo_status" = "200"
+          tables=$(docker compose exec -T db psql -U replab -d replab -tAc "select count(*) from information_schema.tables where table_schema='public'")
+          test "$tables" -ge 16
+          seeded=$(docker compose exec -T db psql -U replab -d replab -tAc "select count(*) from exercises where owner_id is null")
+          test "$seeded" -ge 4
+          curl -fsS -X POST http://localhost:3000/api/auth/sign-up/email \
+            -H 'Content-Type: application/json' \
+            -H 'Origin: http://localhost:3000' \
+            -d '{"name":"CI Smoke","email":"ci-smoke@example.com","password":"Ci-smoke-password-123"}' > /dev/null
+          users=$(docker compose exec -T db psql -U replab -d replab -tAc "select count(*) from users where email='ci-smoke@example.com'")
+          test "$users" -eq 1
+          docker compose exec -T app node -e "fetch('http://127.0.0.1:3000/api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      - name: Compose logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Tear down
+        if: always()
+        run: docker compose down -v --remove-orphans
