@@ -320,7 +320,7 @@ take it out.
   provisioned. Imported workouts remap plan-snapshot and routine references so source
   account IDs never leak into the target account. License selection remains pending.
 
-### M9 — Differentiated performance analytics (next)
+### M9 - Differentiated performance analytics (done)
 
 Priority 2. Extend analytics beyond single-exercise e1RM charts with transparent,
 sample-size-gated analyses grounded in actual observations.
@@ -342,8 +342,16 @@ sample-size-gated analyses grounded in actual observations.
 - **Acceptance:** pure functions have unit tests for gating, exclusions, timezone/date
   handling and traceability; UI renders accessible tables/charts and empty/insufficient
   states; E2E covers at least one insight and repeat-load/consistency surface.
+- **Status:** complete. Added `lib/analytics/insights.ts` (pure, deterministic builders),
+  `components/analytics-sections.tsx` and `components/insights-panel.tsx`. Duration trend,
+  weekly consistency/streaks, exact-load repeat-load reps and traceable insights are
+  rendered on Today, Progress and the public demo, with range filters, expandable
+  evidence, explicit sample tiers (`<3` insufficient, `3-7` exploratory, `8+`
+  descriptive), definitions/caveats, unknown-vs-zero handling and no causal or readiness
+  scores. Verified with 105 unit/integration tests in 14 files, lint, typecheck,
+  production build and 5 Playwright specs including 320px demo/Today/Progress flows.
 
-### M10 — Gym-ready workout experience and UI polish (following M9)
+### M10 - Gym-ready workout experience and UI polish (next)
 
 Priority 3. Reduce taps and cognitive load during real gym use and make the whole product
 feel like one coherent, original tool.

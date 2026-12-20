@@ -3,8 +3,11 @@ import Link from "next/link";
 import { and, count, desc, eq } from "drizzle-orm";
 import { ArrowRight, ChartNoAxesColumn, Dumbbell, History, Plus } from "lucide-react";
 import { startWorkoutAction } from "@/app/actions/workouts";
+import { InsightsPanel } from "@/components/insights-panel";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
+import { buildInsights } from "@/lib/analytics/insights";
+import { loadAnalyticsWorkouts } from "@/lib/analytics/repository";
 import { requireUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
 import { workouts } from "@/lib/db/schema";
@@ -43,6 +46,12 @@ export default async function TodayPage() {
   }).format(new Date());
 
   const completedCount = Number(totals?.total ?? 0);
+  const analyticsWorkouts = await loadAnalyticsWorkouts(db, user.id);
+  const insights = buildInsights(analyticsWorkouts, {
+    timezone: user.timezone || "UTC",
+    now: new Date(),
+    weeks: 12,
+  });
 
   return (
     <div className="animate-fade-rise">
@@ -135,6 +144,24 @@ export default async function TodayPage() {
           </Link>
         </section>
       </div>
+
+      <InsightsPanel
+        insights={insights}
+        idPrefix="today-insights"
+        title="Your training insights"
+        description="Deterministic observations from your completed workouts, each tied to the sessions behind it. Sample sizes and caveats stay visible — never causal, never a readiness score."
+      />
+
+      {completedCount > 0 ? (
+        <div className="mt-4">
+          <Link
+            href="/progress"
+            className={buttonVariants({ variant: "secondary", size: "sm" })}
+          >
+            Open full progress analytics <ArrowRight aria-hidden="true" className="size-4" />
+          </Link>
+        </div>
+      ) : null}
 
       <p className="mt-6 flex items-center gap-2 text-xs text-muted">
         <Dumbbell aria-hidden="true" className="size-3.5" />

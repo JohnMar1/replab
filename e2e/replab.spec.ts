@@ -162,6 +162,16 @@ test("full training journey: routine, workout, offline draft recovery, analytics
   await expect(page.getByText("Insufficient observations").first()).toBeVisible();
   await expect(page.getByText("fewer than 3 per group = insufficient")).toBeVisible();
 
+  // M9 analytics surfaces: duration trend, consistency, repeat-load and traceable insights.
+  await expect(page.getByRole("heading", { name: "Duration trend" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Weekly rhythm and streaks" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Repeat-load reps/ })).toBeVisible();
+  await expect(page.getByText("Traceable insights for this view")).toBeVisible();
+  await expect(page.getByText("Latest vs earliest is hidden because fewer than 3 sessions exist at this exact load.").first()).toBeVisible();
+  const insightEvidence = page.locator("details summary").filter({ hasText: "Evidence (1 session)" }).first();
+  await insightEvidence.click();
+  await expect(page.getByText(/Completed session counted in week of/).first()).toBeVisible();
+
   // Date-range presets filter the exercise charts without changing observation rules.
   await expect(page.getByLabel("Date range")).toHaveValue("all");
   await page.getByLabel("Date range").selectOption("30");
@@ -298,6 +308,11 @@ test("public demo explorer tabs are interactive, fictional and fit a 320px viewp
   await expect(page.getByText("Public demo / fictional records only")).toBeVisible();
   await expect(page.getByRole("tab", { name: "Today" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("heading", { name: "A complete training block, read like your own" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Weekly rhythm and streaks" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sample traceable insights" })).toBeVisible();
+  await expect(page.getByText("Evidence (33 sessions)").first()).toBeVisible();
+  await page.getByText("Evidence (33 sessions)").first().click();
+  await expect(page.getByText(/Completed session counted in week of/).first()).toBeVisible();
   await expectNoHorizontalOverflow(page, "/demo Today @ 320px");
 
   // Today's shortcut buttons open the matching tabs.
@@ -306,6 +321,10 @@ test("public demo explorer tabs are interactive, fictional and fit a 320px viewp
   await expect(page.getByRole("heading", { name: "Exercise trends" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Session-by-session values" })).toBeVisible();
   await expect(page.getByText("Estimated 1RM by session (kg)")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Duration trend" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Repeat-load reps - Barbell bench press/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sample traceable insights for this exercise" })).toBeVisible();
+  await expect(page.getByText("Evidence (33 sessions)").first()).toBeVisible();
   await expectNoHorizontalOverflow(page, "/demo Progress @ 320px");
 
   // Selecting a duration exercise switches the primary chart and volume support.
@@ -317,9 +336,9 @@ test("public demo explorer tabs are interactive, fictional and fit a 320px viewp
   if (!plankValue) throw new Error("Plank option not found in demo progress");
   await progressExercise.selectOption(plankValue);
   await expect(page.getByText("Total working-set hold time by session (minutes)")).toBeVisible();
-  await expect(
-    page.getByText("Working-set volume load is only computed for weight + reps exercises."),
-  ).toBeVisible();
+  await expect(page.getByText("Working-set volume load is only computed for weight + reps exercises.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Repeat-load reps - Plank/ })).toBeVisible();
+  await expect(page.getByText("No comparable weighted working sets with a recorded load are available")).toBeVisible();
   await expectNoHorizontalOverflow(page, "/demo Progress (Plank) @ 320px");
 
   await page.getByRole("tab", { name: "History" }).click();

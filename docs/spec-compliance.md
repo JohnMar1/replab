@@ -1,9 +1,9 @@
 # Spec compliance analysis
 
 **Spec:** [`docs/spec.md`](./spec.md) v0.1 (draft)  
-**Audit date:** 2026-12-19  
-**Verification:** `npm run lint`, `npm run typecheck`, `npm test` (68 tests in 10 files),
-`npm run test:e2e` (3 Playwright tests against a production build), `npm run build`.
+**Audit date:** 2026-12-20  
+**Verification:** `npm run lint`, `npm run typecheck`, `npm test` (105 tests in 14 files),
+`npm run test:e2e` (5 Playwright tests against a production build), `npm run build`.
 
 This document checks the implementation against the specification section by section.
 Statuses are deliberately conservative: **Implemented** means the behavior exists with
@@ -17,7 +17,7 @@ implied.
 | --- | --- | --- |
 | Standalone check-in creation, ambiguous pairing review, manual link/unlink | Not applicable to current flow | Check-ins are only created from a workout (`PUT /api/workouts/[id]/check-in`) and are unique per workout. There is no unpaired check-in to link, so pairing/ambiguous-match UI is not reachable. If standalone check-ins are added later, the six-hour pairing flow and manual unlink must ship with them. |
 | Median core check-in completion under 10 seconds | Unverified | Fast check-in defaults exist (sleep, energy, meal timing, caffeine) in the bottom sheet, but no tester timing study has been run. |
-| Session-duration trend and rep-performance-at-similar-loads chart | Partial | Session duration is captured, shown on workout history/detail and computed by `summarizeSession`; progress charts cover e1RM, volume, working sets and weekly frequency. Duration/consistency trends remain future work. |
+| Session-duration trend and rep-performance-at-same-load | Implemented | Session duration trend over completed sessions with a range filter; repeat-load rep performance groups comparable working sets by exact recorded load with samples below 3 sessions hidden from comparisons. Progress also covers e1RM, volume, working sets, weekly frequency/consistency and traceable insights. |
 | Full offline read/write queue | Deferred (P1 by spec) | MVP has versioned device-local drafts, retry, conflict handling and a narrow service worker with an offline fallback page. Offline writes await connectivity; no background queue. |
 | Public HTTPS demo deployment | Not done | `/demo` runs locally with synthetic records; no public deployment or hosting account is included. Docker Compose/self-hosting docs are provided. |
 | License | Pending approval | Spec proposes MIT; the license has not been selected and no `LICENSE` file exists. |
@@ -129,8 +129,12 @@ Evidence: `app/`, `lib/analytics/`, `lib/context/`, `docs/spec.md`.
 - Epley estimated 1RM for weighted working sets with 2–10 reps (1 rep = observed load): implemented, excludes warm-ups/drop/failure/incomplete/unknown convention and reports unsupported metrics (`lib/analytics/metrics.js` reused, `tests/demo.test.js`, `tests/analytics.test.ts`).
 - Working-set volume load only where meaningful (load × reps on comparable weighted working sets): implemented, null with unsupported reason otherwise.
 - Working-set count: implemented in progress table, PR cards and previous-session comparison.
-- Repetition performance at similar loads and session-duration trend: partial (session duration is stored/displayed per session; no dedicated trend chart).
-- Personal trend and consistency: trend charts and frequency chart implemented; no fake readiness/physiology scores.
+- Repetition performance at the same recorded load and session-duration trend: implemented
+  (`lib/analytics/insights.ts`, `components/analytics-sections.tsx`; completed sessions only,
+  exact-load grouping, sample tiers visible).
+- Personal trend and consistency: trend charts, weekly frequency, active weeks and streaks
+  with explicit definitions and traceable insights implemented; no fake readiness/physiology
+  scores.
 
 ### Context explorer — Implemented
 

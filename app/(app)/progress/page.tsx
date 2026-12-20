@@ -9,6 +9,12 @@ import {
   Trophy,
 } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
+import {
+  ConsistencySection,
+  DurationTrendSection,
+  RepeatLoadSection,
+} from "@/components/analytics-sections";
+import { InsightsPanel } from "@/components/insights-panel";
 import { PageHeader } from "@/components/page-header";
 import { ProgressChart, type ProgressChartDatum } from "@/components/progress-chart";
 import { buttonVariants } from "@/components/ui/button";
@@ -26,6 +32,12 @@ import {
   weeklyFrequency,
   type MetricUnit,
 } from "@/lib/analytics/engine";
+import {
+  buildDurationTrend,
+  buildInsights,
+  buildRepeatLoadRepPerformance,
+  buildTrainingConsistency,
+} from "@/lib/analytics/insights";
 import { loadAnalyticsWorkouts } from "@/lib/analytics/repository";
 import {
   PROGRESS_RANGE_OPTIONS,
@@ -364,6 +376,24 @@ export default async function ProgressPage({
     ? conventionLabels[selectedSnapshot.convention]
     : null;
 
+  const durationTrend = buildDurationTrend(workouts, { range, now });
+  const consistency = buildTrainingConsistency(workouts, {
+    timezone,
+    weeks: 12,
+    now,
+  });
+  const repeatLoad = buildRepeatLoadRepPerformance(workouts, {
+    exerciseKey: selectedRef.key,
+    since: rangeStart,
+  });
+  const insights = buildInsights(workouts, {
+    timezone,
+    now,
+    range,
+    weeks: 12,
+    exerciseKey: selectedRef.key,
+  });
+
   const metricUnit = explorer.outcome?.unit ?? "kg";
   const totalRecentSessions = frequency.reduce((sum, point) => sum + point.count, 0);
   const maxWeekCount = Math.max(...frequency.map((point) => point.count), 1);
@@ -663,6 +693,22 @@ export default async function ProgressPage({
         </>
       )}
 
+      {/* Session duration trend + training consistency */}
+      <div className="mt-5 grid min-w-0 gap-4 xl:grid-cols-2">
+        <DurationTrendSection trend={durationTrend} idPrefix="progress-duration" />
+        <ConsistencySection consistency={consistency} idPrefix="progress-consistency" />
+      </div>
+
+      {/* Repeat-load rep performance for the selected exercise */}
+      <div className="mt-5 min-w-0">
+        <RepeatLoadSection
+          result={repeatLoad}
+          units={units}
+          idPrefix="progress-repeat-load"
+          title={`Repeat-load reps · ${selectedRef.name}`}
+        />
+      </div>
+
       {/* Session frequency */}
       <section className="surface-card mt-5 p-4 md:p-5" aria-labelledby="frequency-heading">
         <div className="flex flex-wrap items-start justify-between gap-2">
@@ -714,6 +760,13 @@ export default async function ProgressPage({
       </section>
 
       <PersonalRecordsSection workouts={workouts} units={units} />
+
+      <InsightsPanel
+        insights={insights}
+        idPrefix="progress-insights"
+        title="Traceable insights for this view"
+        description="Deterministic summaries built from your completed workouts and the current exercise and date range. Expand evidence to see the exact sessions behind each statement."
+      />
 
       {/* Context explorer */}
       <section className="mt-10" aria-labelledby="explorer-heading">
