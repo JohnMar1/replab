@@ -141,11 +141,11 @@ export function RestTimerBar({
   const progress = total > 0 ? Math.min(100, Math.max(0, (1 - remaining / total) * 100)) : 100;
   return (
     <div
-      className="mb-3 rounded-lg border border-line bg-bg px-3 py-2.5 shadow-sm"
+      className="mb-3 rounded-lg border border-line bg-bg px-3 py-2.5"
       role="timer"
       aria-label={isComplete ? "Rest complete" : `Rest timer ${formatTimerClock(remaining)} remaining`}
     >
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+      <div className="flex flex-wrap items-center gap-2">
         <span
           className={
             "flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide " +
@@ -153,52 +153,20 @@ export function RestTimerBar({
           }
         >
           <Timer aria-hidden="true" className="size-4" />
-          {isComplete ? "Rest complete" : "Resting"}
+          {isComplete ? "Rest complete" : "Rest"}
         </span>
-        <span className="font-mono text-xl font-bold tabular-nums">
-          {formatTimerClock(remaining)}
-        </span>
-        <div className="ml-auto flex flex-wrap items-center gap-1">
+        <span className="font-mono text-lg font-bold tabular-nums">{formatTimerClock(remaining)}</span>
+        <div className="ml-auto flex items-center gap-1">
           {!isComplete ? (
-            <>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="min-h-9 px-2.5 font-mono text-xs"
-                aria-label="Add 30 seconds to rest timer"
-                onClick={() => onAdd(30)}
-              >
-                +30s
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="min-h-9 px-2.5 font-mono text-xs"
-                aria-label="Add 1 minute to rest timer"
-                onClick={() => onAdd(60)}
-              >
-                +1m
-              </Button>
-            </>
+            <Button type="button" variant="ghost" size="sm" onClick={() => onAdd(30)}>
+              +30s
+            </Button>
           ) : null}
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="min-h-9"
-            onClick={onClear}
-          >
+          <Button type="button" variant="ghost" size="sm" onClick={onClear}>
             {isComplete ? "Dismiss" : "Skip rest"}
           </Button>
         </div>
       </div>
-      <p className="mt-1 text-[0.68rem] text-muted">
-        {isComplete
-          ? "Rest finished — start your next set when ready."
-          : "Timer keeps running while you scroll; add time or skip in one tap."}
-      </p>
       <div className="mt-2 h-1 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
         <div
           className="h-full rounded-full bg-accent transition-[width] duration-300"
