@@ -356,7 +356,7 @@ sample-size-gated analyses grounded in actual observations.
   `tests/insights.test.ts`; Playwright covers signed-in insight evidence, repeat-load
   gating, the demo M9 sections and 320px no-overflow checks.
 
-### M10 — Gym-ready workout experience and UI polish (complete)
+### M10 — Gym-ready workout experience and UI polish (next)
 
 Priority 3. Reduce taps and cognitive load during real gym use and make the whole product
 feel like one coherent, original tool.
@@ -375,16 +375,3 @@ feel like one coherent, original tool.
   time, navigation, offline state) at phone widths with no horizontal overflow; visual
   hierarchy and state coverage reviewed across every signed-in screen; no regressions in
   existing E2E journey.
-- **Status:** complete. Active workouts gained "Apply last time" (fills only empty normal set
-  rows from the previous comparable session as editable hints, never auto-completing or
-  overwriting typed values), a sticky rest timer with one-tap +30s/+1m/skip controls and a
-  per-exercise manual start, clearer large-touch set rows (48px inputs, larger set numbers,
-  stronger completed styling) and existing finish/abandon/draft-conflict safety preserved.
-  Routines already expose one-tap start/duplicate/edit/archive with clear labels, History has
-  search/status/month filters, calendar and empty states, and completed workouts keep their
-  previous-session comparison. Docs/README updated. Verification: 103 unit/integration tests
-  plus 6 Playwright specs pass, including a new 320px flow covering routine save, set logging,
-  rest timer controls, finish and apply-last-time with no horizontal overflow; existing
-  journey, demo, import/export, offline and signed-in 320/768px specs remain green.
-  Remaining external items from M8 are unchanged (CI not yet run on GitHub, no live Docker
-  daemon for container smoke, public host/DNS not provisioned, license pending approval).
