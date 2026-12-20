@@ -290,6 +290,137 @@ async function expectNoHorizontalOverflow(page: Page, label: string): Promise<vo
   expect(overflow, `${label} overflows a 320px viewport horizontally`).toBeLessThanOrEqual(1);
 }
 
+test("public demo explorer tabs are interactive, fictional and fit a 320px viewport", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/demo");
+  await expect(page.getByText("Public demo / fictional records only")).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Today" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("heading", { name: "A complete training block, read like your own" })).toBeVisible();
+  await expectNoHorizontalOverflow(page, "/demo Today @ 320px");
+
+  // Today's shortcut buttons open the matching tabs.
+  await page.getByRole("button", { name: "Explore sample progress" }).click();
+  await expect(page.getByRole("tab", { name: "Progress" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("heading", { name: "Exercise trends" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Session-by-session values" })).toBeVisible();
+  await expect(page.getByText("Estimated 1RM by session (kg)")).toBeVisible();
+  await expectNoHorizontalOverflow(page, "/demo Progress @ 320px");
+
+  // Selecting a duration exercise switches the primary chart and volume support.
+  const progressExercise = page.getByLabel("Demo exercise");
+  const plankValue = await progressExercise.evaluate((select) => {
+    const options = Array.from((select as HTMLSelectElement).options);
+    return options.find((option) => option.textContent?.includes("Plank"))?.value ?? null;
+  });
+  if (!plankValue) throw new Error("Plank option not found in demo progress");
+  await progressExercise.selectOption(plankValue);
+  await expect(page.getByText("Total working-set hold time by session (minutes)")).toBeVisible();
+  await expect(
+    page.getByText("Working-set volume load is only computed for weight + reps exercises."),
+  ).toBeVisible();
+  await expectNoHorizontalOverflow(page, "/demo Progress (Plank) @ 320px");
+
+  await page.getByRole("tab", { name: "History" }).click();
+  await expect(page.getByRole("heading", { name: "Session log" })).toBeVisible();
+  await expect(page.getByText("Showing 33 of 33 sample sessions.")).toBeVisible();
+  await expectNoHorizontalOverflow(page, "/demo History @ 320px");
+  await page.getByLabel("Filter sample sessions by routine").selectOption({ label: "Lower A" });
+  await expect(page.getByRole("status")).not.toContainText("Showing 33 of 33 sample sessions.");
+  await expect(page.getByRole("status")).toContainText("of 33 sample sessions.");
+
+  await page.getByRole("tab", { name: "Context explorer" }).click();
+  await expect(page.getByRole("heading", { name: "Compare sessions by context factor" })).toBeVisible();
+  await expect(page.getByText("Descriptive comparison").first()).toBeVisible();
+  await expect(page.getByText(/never causal effects/i)).toBeVisible();
+  await expectNoHorizontalOverflow(page, "/demo Context @ 320px");
+
+  // Squat / sleep has only 3-7 observations per group, so it must stay exploratory.
+  const contextExercise = page.getByLabel("Context demo exercise");
+  const squatValue = await contextExercise.evaluate((select) => {
+    const options = Array.from((select as HTMLSelectElement).options);
+    return options.find((option) => option.textContent?.includes("Barbell back squat"))?.value ?? null;
+  });
+  if (!squatValue) throw new Error("Squat option not found in demo context explorer");
+  await contextExercise.selectOption(squatValue);
+  await expect(page.getByText("Exploratory comparison").first()).toBeVisible();
+  await expectNoHorizontalOverflow(page, "/demo Context (squat) @ 320px");
+});
+
+test("CSV import and JSON backup import into another account with duplicate protection", async ({
+  page,
+}) => {
+  const sourceEmail = uniqueEmail("import-source");
+  await signUp(page, "Source Lifter", sourceEmail);
+  await page.goto("/settings");
+
+  const csv = [
+    "date,time,timezone,workout_title,exercise,metric,convention,load_kg,reps,sleep_hours,energy,caffeine_used,notes",
+    '2026-11-02,18:30,Europe/Prague,Imported CSV day,Zercher carry,load,total,60,10,7.5,4,true,"Quoted, ""note"" with comma"',
+    '2026-11-02,18:30,Europe/Prague,Imported CSV day,Barbell bench press,load,total,80,5,7.5,4,true,"Quoted, ""note"" with comma"',
+  ].join("\n");
+  await page.getByLabel("Import file").setInputFiles({
+    name: "tracker.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(csv, "utf8"),
+  });
+  await page.getByRole("button", { name: "Preview import" }).click();
+  await expect(page.getByText("Import preview")).toBeVisible();
+  await expect(page.getByText("New custom exercises: Zercher carry.")).toBeVisible();
+  await expect(page.getByText(/Importing 1 check-in will record optional-context consent/)).toBeVisible();
+  await expect(page.getByText("Imported CSV day").first()).toBeVisible();
+  await page.getByRole("button", { name: "Import records" }).click();
+  await expect(page.getByText("Import complete")).toBeVisible();
+  await expect(page.getByText("Created 1 workout, 1 check-in.")).toBeVisible();
+  await expect(page.getByText("New custom exercises: Zercher carry.")).toBeVisible();
+
+  await page.goto("/history");
+  await expect(page.getByRole("link", { name: "Imported CSV day" }).first()).toBeVisible();
+
+  // Export a complete backup from the source account, then sign out.
+  await page.goto("/settings");
+  const jsonText = await downloadText(page, "Full JSON backup");
+  const exported = JSON.parse(jsonText) as { counts: { workouts: number; checkIns: number } };
+  expect(exported.counts.workouts).toBe(1);
+  expect(exported.counts.checkIns).toBe(1);
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/$/);
+
+  // Import into a second account: preview writes nothing, commit creates everything.
+  const targetEmail = uniqueEmail("import-target");
+  await signUp(page, "Target Lifter", targetEmail);
+  await page.goto("/settings");
+  const uploadJson = async (filename: string) => {
+    await page.getByLabel("Import file").setInputFiles({
+      name: filename,
+      mimeType: "application/json",
+      buffer: Buffer.from(jsonText, "utf8"),
+    });
+  };
+  await uploadJson("backup.json");
+  await page.getByRole("button", { name: "Preview import" }).click();
+  await expect(page.getByText("Import preview")).toBeVisible();
+  await expect(page.getByText("Imported CSV day").first()).toBeVisible();
+  await expect(page.getByText("New custom exercises: Zercher carry.")).toBeVisible();
+  await expect(page.getByText(/Importing 1 check-in will record optional-context consent/)).toBeVisible();
+  await expect(page.getByText("Not imported")).toBeVisible();
+  await page.getByRole("button", { name: "Import records" }).click();
+  await expect(page.getByText("Import complete")).toBeVisible();
+  await expect(page.getByText("Created 1 workout, 1 check-in.")).toBeVisible();
+
+  await page.goto("/history");
+  await expect(page.getByRole("link", { name: "Imported CSV day" }).first()).toBeVisible();
+
+  // Re-importing the same content is previewed as duplicates and cannot be committed.
+  await page.goto("/settings");
+  await uploadJson("backup-copy.json");
+  await page.getByRole("button", { name: "Preview import" }).click();
+  await expect(page.getByText("Import preview")).toBeVisible();
+  await expect(page.getByText("Nothing new to import. Every supported record is either already present or skipped.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Import records" })).toBeDisabled();
+});
+
 test("public pages fit a narrow 320px mobile viewport and PWA fallback is served", async ({
   page,
   request,

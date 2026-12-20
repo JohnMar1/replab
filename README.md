@@ -39,7 +39,9 @@ in-process PostgreSQL database under `.data/pglite` — no Docker or database se
 is required for local development.
 
 Create an account at `/sign-up`, or explore the synthetic data preview at `/demo`
-(no account required, fictional records only).
+(no account required, fictional records only). The demo renders a deterministic 33-session,
+12-week training block with interactive Today, History, Progress and Context explorer tabs
+that reuse the same analytics and sample-size guardrails as the signed-in app.
 
 Once you have finished sessions, `/history` lists and filters them with a local-timezone
 calendar, and `/progress` shows estimated 1RM trends, working-set volume, session
@@ -67,10 +69,18 @@ never claim causation.
 
 `/settings` shows optional-context consent status and history with grant/withdraw
 controls, a versioned full JSON export (schema version 1) plus CSV downloads for
-workouts/sets, check-ins, experiment criteria versions and consent history, bulk
-check-in deletion (workouts kept), and permanent account deletion with password and
-typed confirmation. Exports are scoped to the signed-in user and never include
-passwords, session tokens or synthetic demo data.
+workouts/sets, per-session summaries, routines, check-ins, experiment criteria versions
+and consent history, bulk check-in deletion (workouts kept), and permanent account
+deletion with password and typed confirmation. Exports are scoped to the signed-in user
+and never include passwords, session tokens or synthetic demo data.
+
+The same page imports a RepLab JSON backup or a generic tracker CSV. Imports are
+previewed before anything is written, owner-scoped, capped at 2 MB, validated with Zod,
+duplicate-checked by natural keys and committed atomically. Unknown exercises are matched
+by snapshot metadata or created as custom exercises; imported check-ins record
+optional-context consent; active/abandoned workouts and experiment/consent history are
+reported as unsupported rather than silently dropped. The portable formats and column
+reference are documented in [`docs/import-format.md`](docs/import-format.md).
 
 Active workouts also keep unsaved edits in a versioned, device-local draft. If a save
 fails offline, the draft is restored after reload only when it matches the server
@@ -95,13 +105,20 @@ Copy `.env.example` to `.env` if you want to override defaults:
 
 Never commit `.env` files or credentials.
 
-### Self-hosting
+### Self-hosting and deployment
 
 For Docker Compose, manual Node/systemd/nginx deployment, backups/restores and the
 PGlite single-process caveat, see [`docs/self-hosting.md`](docs/self-hosting.md). For a
-production Node server without Docker, run `npm run db:migrate` against your
-PostgreSQL `DATABASE_URL`, then `npm run build && npm start` with `BETTER_AUTH_SECRET`
-and `BETTER_AUTH_URL` set.
+public HTTPS deployment, follow [`docs/deployment.md`](docs/deployment.md): DNS, production
+`.env`, Compose, Caddy TLS, smoke checks, backups, upgrades and rollback. For a production
+Node server without Docker, run `npm run db:migrate` against your PostgreSQL
+`DATABASE_URL`, then `npm run build && npm start` with `BETTER_AUTH_SECRET` and
+`BETTER_AUTH_URL` set. `npm start` runs migrations first and refuses insecure production
+configuration via `npm run preflight`; check a production environment ahead of time with
+`npm run preflight`.
+
+GitHub Actions (`.github/workflows/ci.yml`) runs lint, typecheck, unit tests and Playwright
+E2E, plus a Docker Compose/PostgreSQL build, migration, health and sign-up smoke job.
 
 ## Scripts
 
@@ -111,9 +128,10 @@ and `BETTER_AUTH_URL` set.
 | `npm run build` / `npm start` | Production build and serve |
 | `npm test` | Run Vitest unit and integration tests |
 | `npm run test:watch` | Run tests in watch mode |
-| `npm run test:e2e` | Build production output and run the Playwright journey against an isolated test database |
+| `npm run test:e2e` | Build production output and run the Playwright specs against an isolated test database |
 | `npm run lint` | ESLint (Next.js core web vitals + TypeScript rules) |
 | `npm run typecheck` | `tsc --noEmit` |
+| `npm run preflight` | Validate production environment configuration (`tsx scripts/preflight.ts --production`) |
 | `npm run db:generate` | Generate a new SQL migration from schema changes |
 | `npm run db:migrate` | Apply pending migrations with PGlite or `DATABASE_URL` |
 | `npm run dev:legacy` | Run the original zero-dependency static demo in `demo/` |
@@ -128,15 +146,16 @@ lib/exercises/      built-in exercise catalog (reused)
 lib/analytics/      pure analytics functions and sample-size guardrails (reused)
 lib/experiments/    observational experiment criteria, evaluation and persistence
 lib/privacy/        versioned JSON/CSV export builders and deletion services
+lib/imports/        import adapters (RepLab JSON, generic CSV), registry, preview/commit service
 lib/db/             Drizzle schema, connection (PGlite/pg), migrations runner
 lib/auth/           session helpers and ownership boundaries
 lib/validation/     Zod schemas for server actions
-fixtures/           synthetic demo workouts only
+fixtures/           synthetic demo workouts and deterministic 12-week sample program
 drizzle/            committed SQL migrations
-scripts/            migration CLI and isolated E2E server
+scripts/            migration CLI, production preflight and isolated E2E server
 tests/              Vitest unit and integration tests
 e2e/                Playwright end-to-end journey tests
-docs/               specification, roadmap, compliance analysis and self-hosting guide
+docs/               specification, roadmap, compliance analysis, import format and deployment guides
 public/             static icons, assets and the service worker
 demo/               legacy static proof-of-concept demo (retired at parity)
 ```
@@ -175,9 +194,12 @@ integration tests for auth isolation, routines, workout autosave, check-ins, com
 workout editing/deletion, the analytics/context explorer engine, previous-session
 comparisons and date-range filtering, observational experiments (timing labels,
 criteria versioning, membership traceability, sample-size gating, archive/repeat and
-ownership isolation), and privacy controls (versioned JSON/CSV exports with
+ownership isolation), privacy controls (versioned JSON/CSV exports with
 formula-injection escaping, consent grant/withdraw history, bulk check-in deletion and
-account cascade deletion).
+account cascade deletion), the deterministic sample program (isolation, exercise coverage,
+edge sets, sample-size tiers), and data import (CSV parsing, timezone mapping, adapter
+selection, preview/commit atomicity, duplicate skipping, exercise resolution, cross-account
+JSON round trips and source-ID remapping).
 
 End-to-end tests use Playwright with Chromium (`npx playwright install chromium` once):
 
@@ -191,9 +213,11 @@ migrations, and serves the production build on `http://127.0.0.1:3100`. The jour
 covers sign-up, keyboard skip link, routine creation, check-in, autosave, offline draft
 recovery, finish/history, default and range-filtered progress charts, versioned
 experiment membership, consent history, JSON/CSV exports, bulk check-in deletion,
-sign-out draft clearing and password-confirmed account deletion. It also checks the
-offline fallback page, manifest and service-worker registration, and that public pages
-and signed-in tabs do not overflow horizontally at 320px mobile and 768px tablet widths.
+sign-out draft clearing and password-confirmed account deletion. Additional specs exercise
+the public demo tabs (including duration-only charts and exploratory context tiers), a
+CSV import followed by an export/import round trip into a second account with duplicate
+protection, and that public pages, demo tabs and signed-in screens do not overflow
+horizontally at 320px mobile and 768px tablet widths.
 
 ## License
 

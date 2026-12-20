@@ -276,7 +276,7 @@ phase turns it into a dependable, differentiated strength-training product. Mile
 ordered by risk and dependency: verifiable delivery and portable data first, differentiated
 analysis second, and interaction polish once the data and insight surfaces are stable.
 
-### M8 — Production readiness, enriched demo and data portability (current)
+### M8 — Production readiness, enriched demo and data portability (complete)
 
 Priority 1. Make the application deployable with evidence, give visitors a realistic
 interactive demo without accounts, and let users bring their history in as reliably as they
@@ -310,6 +310,15 @@ take it out.
   be previewed, imported into another account, duplicate-checked and re-exported; generic
   CSV import handles quoted fields, unknown exercises and validation errors; all tests,
   lint, typecheck and E2E pass; docs updated.
+- **Status:** complete. `.github/workflows/ci.yml` runs lint, typecheck, unit tests and
+  Playwright plus a Docker Compose/PostgreSQL smoke job; it has not yet run on GitHub from
+  this workspace. Local verification: 88 unit/integration tests, lint, typecheck, build
+  and 5 Playwright specs pass, including the new demo-tab and cross-account CSV/JSON import
+  flows at 320px. Docker still needs Docker Desktop running locally, so container runtime
+  evidence comes from CI. The public deployment runbook (`docs/deployment.md`) documents
+  DNS, TLS, Compose, smoke checks, backups, upgrades and rollback; no public host was
+  provisioned. Imported workouts remap plan-snapshot and routine references so source
+  account IDs never leak into the target account. License selection remains pending.
 
 ### M9 — Differentiated performance analytics (next)
 
