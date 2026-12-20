@@ -59,9 +59,12 @@ repeat-load rep performance grouped by exact recorded load for comparable weight
 exercise and a date range (all time or last 30/90/180/365 days) for the charts, duration and
 repeat-load sections and session table; consistency always reports all recorded history
 plus an 8-week window. Each exercise card in an active or edited workout shows a read-only
-"Last time" reference from the latest earlier comparable session, and completed workout
-details compare each exercise with its previous comparable session (estimated 1RM,
-working-set volume and working-set count). Completed workouts can be edited from their
+"Last time" reference from the latest earlier comparable session, with a one-tap "Apply last time"
+action that fills only empty normal set rows as editable hints (never marking sets complete or
+overwriting typed values). Completing a set starts the rest timer, which stays visible while
+scrolling with one-tap +30s/+1m and skip controls and a manual start button per exercise.
+Completed workout details compare each exercise with its previous comparable session (estimated
+1RM, working-set volume and working-set count). Completed workouts can be edited from their
 detail page; deleting a workout cascades its exercises, sets and attached check-in. The
 explorer reports sample sizes, missing/excluded counts and caveats, hides differences
 until both groups have at least 3 observations, and treats every result as descriptive

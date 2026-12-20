@@ -95,6 +95,19 @@ test("full training journey: routine, workout, offline draft recovery, analytics
   await setRows.nth(0).getByRole("button", { name: "Mark set 1 complete" }).click();
   await expect(page.getByText("All changes saved")).toBeVisible();
 
+  // Completing a set starts the rest timer with one-tap +30s, +1m and skip controls.
+  const restTimer = page.getByRole("timer");
+  await expect(restTimer).toBeVisible();
+  await expect(restTimer).toContainText("Resting");
+  await restTimer.getByRole("button", { name: "Add 30 seconds to rest timer" }).click();
+  await restTimer.getByRole("button", { name: "Add 1 minute to rest timer" }).click();
+  await restTimer.getByRole("button", { name: "Skip rest" }).click();
+  await expect(page.getByRole("timer")).toBeHidden();
+  await page.getByRole("button", { name: "Start rest timer for Barbell bench press" }).click();
+  await expect(page.getByRole("timer")).toBeVisible();
+  await page.getByRole("timer").getByRole("button", { name: "Skip rest" }).click();
+  await expect(page.getByRole("timer")).toBeHidden();
+
   // Simulate a connection drop while editing set 2. The edit must stay in a local draft.
   const patchPattern = `**/api/workouts/${workoutId}`;
   const failPatch = async (route: import("@playwright/test").Route) => {
@@ -304,6 +317,69 @@ test("full training journey: routine, workout, offline draft recovery, analytics
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Invalid email or password" })).toBeVisible();
+});
+
+test("mobile active workout applies last time to empty sets and keeps rest controls usable at 320px", async ({
+  page,
+}) => {
+  page.on("dialog", (dialog) => void dialog.accept());
+  await page.setViewportSize({ width: 320, height: 568 });
+  await signUp(page, "Mobile Lifter", uniqueEmail("apply"));
+
+  await page.getByRole("link", { name: "Train", exact: true }).click();
+  await page.getByRole("link", { name: "New routine" }).click();
+  await page.getByLabel("Title").fill("Apply Test");
+  await page.getByRole("button", { name: "Add exercise" }).click();
+  const exerciseSelect = page.getByRole("combobox", { name: "Exercise", exact: true });
+  const benchValue = await exerciseSelect.evaluate((select) => {
+    const options = Array.from((select as HTMLSelectElement).options);
+    return options.find((option) => option.textContent?.includes("Barbell bench press"))?.value ?? null;
+  });
+  if (!benchValue) throw new Error("Bench press option not found");
+  await exerciseSelect.selectOption(benchValue);
+  await page.getByLabel("Sets").fill("2");
+  await page.getByLabel("Min reps").fill("5");
+  await page.getByLabel("Max reps").fill("8");
+  await page.getByLabel("Rest (s)").fill("120");
+  await page.getByRole("button", { name: "Save routine" }).click();
+  await expect(page).toHaveURL(/\/train\?saved=/);
+  await expectNoHorizontalOverflow(page, "/train routine saved @ 320px");
+
+  // First session records one working set at 100 kg x 5.
+  await page.getByRole("button", { name: "Start workout" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Skip", exact: true }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  const firstBench = page
+    .locator("article")
+    .filter({ has: page.getByRole("heading", { name: "Barbell bench press" }) });
+  const firstRows = firstBench.locator("ol > li");
+  await firstRows.nth(0).getByLabel("Load (kg)").fill("100");
+  await firstRows.nth(0).getByLabel("Reps").fill("5");
+  await firstRows.nth(0).getByRole("button", { name: "Mark set 1 complete" }).click();
+  await expect(page.getByRole("timer")).toBeVisible();
+  await expectNoHorizontalOverflow(page, "active workout with rest timer @ 320px");
+  await page.getByRole("timer").getByRole("button", { name: "Skip rest" }).click();
+  await page.getByRole("button", { name: "Finish workout" }).first().click();
+  await page.getByRole("dialog").getByRole("button", { name: "Finish workout" }).click();
+  await expect(page).toHaveURL(/\/workouts\/[^?]+\?finished=1$/);
+
+  // Next session starts blank, then applies last time's working set as editable hints only.
+  await page.getByRole("link", { name: "Train", exact: true }).click();
+  await page.getByRole("button", { name: "Start workout" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Skip", exact: true }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  const nextBench = page
+    .locator("article")
+    .filter({ has: page.getByRole("heading", { name: "Barbell bench press" }) });
+  await expect(nextBench).toContainText("Last time");
+  await nextBench.getByRole("button", { name: "Apply last time to empty sets" }).click();
+  const nextRows = nextBench.locator("ol > li");
+  await expect(nextRows.nth(0).getByLabel("Load (kg)")).toHaveValue("100");
+  await expect(nextRows.nth(0).getByLabel("Reps")).toHaveValue("5");
+  await expect(nextRows.nth(1).getByLabel("Load (kg)")).toHaveValue("");
+  await expect(nextRows.nth(0).getByRole("button", { name: "Mark set 1 complete" })).toBeVisible();
+  await expect(page.getByText(/Applied last session to 1 empty set/)).toBeVisible();
+  await expectNoHorizontalOverflow(page, "active workout after apply last time @ 320px");
 });
 
 async function expectNoHorizontalOverflow(page: Page, label: string): Promise<void> {

@@ -444,6 +444,48 @@ function createDraftExercise(option: ExercisePickerOption): DraftExercise {
   };
 }
 
+function isBlankSetResult(set: DraftSet): boolean {
+  return [set.load, set.reps, set.rpe, set.duration, set.distance].every(isBlank);
+}
+
+function canApplyPreviousToSet(set: DraftSet): boolean {
+  return set.completedAt === null && set.setType === "normal" && isBlankSetResult(set);
+}
+
+/**
+ * Fills empty normal set rows with the previous comparable session's working-set
+ * values as editable draft hints. Never marks a set complete or overwrites typed data.
+ */
+function applyPreviousSets(
+  exercise: DraftExercise,
+  previous: PreviousExerciseReference,
+  units: Units,
+): { sets: DraftSet[]; applied: number } {
+  const shape = metricInputShapes[exercise.snapshot.metric];
+  let sourceIndex = 0;
+  let applied = 0;
+  const sets = exercise.sets.map((set) => {
+    const source = previous.sets[sourceIndex];
+    if (!canApplyPreviousToSet(set) || !source) return set;
+
+    const patch: Partial<DraftSet> = {};
+    if (shape.loadKind !== "none" && source.actualLoadKg !== null) {
+      patch.load = displayInputFromKg(source.actualLoadKg, units);
+    }
+    if (shape.showReps && source.actualReps !== null) patch.reps = String(source.actualReps);
+    if (shape.showDuration && source.durationSeconds !== null) {
+      patch.duration = String(source.durationSeconds);
+    }
+    if (shape.showDistance && source.distanceM !== null) patch.distance = String(source.distanceM);
+
+    if (Object.keys(patch).length === 0) return set;
+    sourceIndex += 1;
+    applied += 1;
+    return { ...set, ...patch, error: null };
+  });
+  return { sets, applied };
+}
+
 /* -------------------------------------------------------------------------- */
 /* Small fields                                                               */
 /* -------------------------------------------------------------------------- */
@@ -467,11 +509,11 @@ function MetricField({
 }) {
   return (
     <label className="grid min-w-0 gap-0.5">
-      <span className="truncate text-[0.64rem] font-semibold uppercase tracking-wide text-muted">
+      <span className="text-[0.7rem] font-semibold uppercase tracking-wide text-muted">
         {label}
       </span>
       <input
-        className="field-input h-11 px-2.5 font-mono text-base disabled:opacity-40"
+        className="field-input h-12 px-2.5 font-mono text-base disabled:opacity-40"
         type="number"
         inputMode={inputMode}
         step={step}
@@ -518,15 +560,15 @@ function SetRow({
   return (
     <li
       className={
-        "rounded-lg border p-2.5 transition-colors " +
-        (completed ? "border-accent/35 bg-accent-soft/25" : "border-line bg-bg")
+        "rounded-lg border p-3 transition-colors " +
+        (completed ? "border-accent/50 bg-accent-soft/40" : "border-line bg-bg")
       }
     >
       <div className="flex flex-wrap items-start gap-x-2 gap-y-1.5">
         <div className="flex items-center gap-1.5 pt-4">
           <span
             className={
-              "grid size-7 place-items-center rounded-md border font-mono text-xs font-bold " +
+              "grid size-8 place-items-center rounded-md border font-mono text-sm font-bold " +
               (completed
                 ? "border-accent/40 bg-accent text-accent-ink"
                 : "border-line bg-surface-2 text-muted")
@@ -567,9 +609,9 @@ function SetRow({
 
         <div className="order-3 grid w-full min-w-0 grid-cols-2 gap-2 sm:grid-cols-4 lg:order-2 lg:w-auto lg:flex-1 lg:basis-0">
           <label className="grid min-w-0 gap-0.5">
-            <span className="text-[0.64rem] font-semibold uppercase tracking-wide text-muted">Type</span>
+            <span className="text-[0.7rem] font-semibold uppercase tracking-wide text-muted">Type</span>
             <select
-              className="field-input h-11 px-2 text-sm"
+              className="field-input h-12 px-2 text-base"
               value={set.setType}
               aria-label={`Set ${index + 1} type`}
               onChange={(event) => onField("setType", event.target.value)}
@@ -620,7 +662,7 @@ function SetRow({
         </div>
       </div>
 
-      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 pl-9 text-xs text-muted">
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 pl-10 text-xs text-muted">
         {targetText ? <span>Target: {targetText}</span> : null}
         {completed && set.completedAt ? (
           <span className="font-semibold text-accent">
@@ -675,6 +717,8 @@ function ExerciseCard({
   noteOpen,
   removeConfirm,
   previous,
+  onApplyPrevious,
+  onStartRest,
   onUpdate,
   onMove,
   onReplace,
@@ -694,6 +738,8 @@ function ExerciseCard({
   noteOpen: Record<string, boolean>;
   removeConfirm: boolean;
   previous: PreviousExerciseReference | null;
+  onApplyPrevious: () => void;
+  onStartRest?: () => void;
   onUpdate: (patch: Partial<DraftExercise>) => void;
   onMove: (direction: -1 | 1) => void;
   onReplace: () => void;
@@ -709,6 +755,10 @@ function ExerciseCard({
   const { snapshot } = exercise;
   const convention = conventionLabels[snapshot.convention as LoadConvention] ?? null;
   const completedCount = exercise.sets.filter((set) => set.completedAt !== null).length;
+  const canApplyPrevious =
+    previous !== null &&
+    previous.sets.length > 0 &&
+    exercise.sets.some(canApplyPreviousToSet);
 
   return (
     <article className="surface-card overflow-hidden">
@@ -732,6 +782,19 @@ function ExerciseCard({
         </div>
 
         <div className="flex items-center gap-0.5">
+          {onStartRest ? (
+            <Button
+              type="button"
+              variant="secondary"
+              size="icon"
+              className="size-9"
+              aria-label={`Start rest timer for ${snapshot.name}`}
+              title={`Start rest timer (${exercise.restSeconds} s)`}
+              onClick={onStartRest}
+            >
+              <Timer aria-hidden="true" className="size-4" />
+            </Button>
+          ) : null}
           <Button
             type="button"
             variant="ghost"
@@ -787,9 +850,22 @@ function ExerciseCard({
       <div className="grid gap-3 px-4 py-3.5">
         {previous ? (
           <div className="rounded-lg border border-line bg-bg px-3 py-2 text-xs leading-relaxed text-muted">
-            <p className="font-semibold text-ink">
-              Last time · {formatDate(previous.date, previous.timezone)} · {previous.workoutTitle}
-            </p>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <p className="min-w-0 font-semibold text-ink">
+                Last time · {formatDate(previous.date, previous.timezone)} · {previous.workoutTitle}
+              </p>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="min-h-9 shrink-0"
+                aria-label="Apply last time to empty sets"
+                disabled={!canApplyPrevious}
+                onClick={onApplyPrevious}
+              >
+                Apply last time
+              </Button>
+            </div>
             <p className="mt-0.5 break-words font-mono text-[0.7rem] text-ink">
               {previous.sets
                 .slice(0, 5)
@@ -799,7 +875,7 @@ function ExerciseCard({
             </p>
             <p className="mt-0.5 text-[0.66rem]">
               Read-only reference from completed working sets; not counted as this session&apos;s
-              results.
+              results. Applying fills only empty normal set rows and never marks them complete.
             </p>
           </div>
         ) : null}
@@ -1524,6 +1600,27 @@ export function ActiveWorkout({
     setNoteOpen((current) => ({ ...current, [setId]: !current[setId] }));
   }
 
+  function applyPreviousForExercise(exerciseId: string) {
+    const exercise = draft.exercises.find((item) => item.id === exerciseId);
+    if (!exercise) return;
+    const previous = previousReferences[exerciseComparableKey(exercise)] ?? null;
+    if (!previous) return;
+    const { sets, applied } = applyPreviousSets(exercise, previous, units);
+    if (applied === 0) {
+      setDraftNotice("No empty normal set rows to fill from last time.");
+      return;
+    }
+    setDraft((current) => ({
+      ...current,
+      exercises: current.exercises.map((item) =>
+        item.id === exerciseId ? { ...item, sets } : item,
+      ),
+    }));
+    setDraftNotice(
+      `Applied last session to ${applied} empty set${applied === 1 ? "" : "s"}. Review the values before completing each set.`,
+    );
+  }
+
   /* ------------------------------- actions ------------------------------- */
 
   async function handleRetry() {
@@ -1870,7 +1967,7 @@ export function ActiveWorkout({
 
       {/* Rest timer */}
       {!isEditMode && restTimer.active && !restTimer.isComplete && restTimer.remaining !== null ? (
-        <div className="mt-3">
+        <div className="sticky top-14 z-10 mt-3 md:top-16">
           <RestTimerBar
             remaining={restTimer.remaining}
             total={restTimer.total}
@@ -1880,7 +1977,7 @@ export function ActiveWorkout({
           />
         </div>
       ) : !isEditMode && restTimer.active && restTimer.isComplete ? (
-        <div className="mt-3">
+        <div className="sticky top-14 z-10 mt-3 md:top-16">
           <RestTimerBar
             remaining={0}
             total={restTimer.total}
@@ -1928,6 +2025,14 @@ export function ActiveWorkout({
               noteOpen={noteOpen}
               removeConfirm={removeConfirmId === exercise.id}
               previous={previousReferences[exerciseComparableKey(exercise)] ?? null}
+              onApplyPrevious={() => applyPreviousForExercise(exercise.id)}
+              onStartRest={
+                !isEditMode &&
+                Number(exercise.restSeconds) > 0 &&
+                Number.isFinite(Number(exercise.restSeconds))
+                  ? () => restTimer.start(Number(exercise.restSeconds))
+                  : undefined
+              }
               onUpdate={(patch) => updateExercise(exercise.id, patch)}
               onMove={(direction) => moveExercise(exercise.id, direction)}
               onReplace={() => {
