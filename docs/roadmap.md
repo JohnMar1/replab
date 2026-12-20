@@ -320,7 +320,7 @@ take it out.
   provisioned. Imported workouts remap plan-snapshot and routine references so source
   account IDs never leak into the target account. License selection remains pending.
 
-### M9 — Differentiated performance analytics (complete)
+### M9 — Differentiated performance analytics (next)
 
 Priority 2. Extend analytics beyond single-exercise e1RM charts with transparent,
 sample-size-gated analyses grounded in actual observations.
@@ -342,21 +342,8 @@ sample-size-gated analyses grounded in actual observations.
 - **Acceptance:** pure functions have unit tests for gating, exclusions, timezone/date
   handling and traceability; UI renders accessible tables/charts and empty/insufficient
   states; E2E covers at least one insight and repeat-load/consistency surface.
-- **Status:** complete. `lib/analytics/insights.ts` adds shared sample-size tiers
-  (`n<3` insufficient, 3–7 exploratory, 8+ descriptive), the range-filtered session
-  duration trend (completed workouts only, captured session timezone), Monday-based
-  training consistency (all-history active weeks, current/longest week streaks, 8-week
-  window, explicit definitions, no readiness score), repeat-load rep performance for
-  weighted working sets grouped by exact recorded load with one observation per workout
-  (latest vs earliest only at `n≥3`) and deterministic traceable insights (consistency,
-  duration, e1RM change and supported observational context-factor comparisons with
-  evidence workout/session references). `components/insights-panel.tsx` and
-  `components/analytics-sections.tsx` render them on Today, Progress and the synthetic
-  `/demo`; kg values are converted for lb accounts. Unit coverage lives in
-  `tests/insights.test.ts`; Playwright covers signed-in insight evidence, repeat-load
-  gating, the demo M9 sections and 320px no-overflow checks.
 
-### M10 — Gym-ready workout experience and UI polish (next)
+### M10 — Gym-ready workout experience and UI polish (following M9)
 
 Priority 3. Reduce taps and cognitive load during real gym use and make the whole product
 feel like one coherent, original tool.

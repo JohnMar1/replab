@@ -3,11 +3,8 @@ import Link from "next/link";
 import { and, count, desc, eq } from "drizzle-orm";
 import { ArrowRight, ChartNoAxesColumn, Dumbbell, History, Plus } from "lucide-react";
 import { startWorkoutAction } from "@/app/actions/workouts";
-import { InsightsPanel } from "@/components/insights-panel";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
-import { buildInsights } from "@/lib/analytics/insights";
-import { loadAnalyticsWorkouts } from "@/lib/analytics/repository";
 import { requireUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
 import { workouts } from "@/lib/db/schema";
@@ -20,7 +17,7 @@ export default async function TodayPage() {
   const user = await requireUser();
   const db = getDb();
 
-  const [[active], [latest], [totals], analyticsWorkouts] = await Promise.all([
+  const [[active], [latest], [totals]] = await Promise.all([
     db
       .select()
       .from(workouts)
@@ -36,14 +33,7 @@ export default async function TodayPage() {
       .select({ total: count() })
       .from(workouts)
       .where(and(eq(workouts.userId, user.id), eq(workouts.status, "completed"))),
-    loadAnalyticsWorkouts(db, user.id),
   ]);
-
-  const insights = buildInsights(analyticsWorkouts, {
-    timezone: user.timezone || "UTC",
-    now: new Date(),
-    units: user.units === "lb" ? "lb" : "kg",
-  });
 
   const today = new Intl.DateTimeFormat("en", {
     weekday: "long",
@@ -145,8 +135,6 @@ export default async function TodayPage() {
           </Link>
         </section>
       </div>
-
-      <InsightsPanel insights={insights} />
 
       <p className="mt-6 flex items-center gap-2 text-xs text-muted">
         <Dumbbell aria-hidden="true" className="size-3.5" />

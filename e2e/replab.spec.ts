@@ -162,30 +162,6 @@ test("full training journey: routine, workout, offline draft recovery, analytics
   await expect(page.getByText("Insufficient observations").first()).toBeVisible();
   await expect(page.getByText("fewer than 3 per group = insufficient")).toBeVisible();
 
-  // Traceable insights and the new M9 surfaces label small samples honestly.
-  await expect(page.getByRole("heading", { name: "Insights from your logs" })).toBeVisible();
-  const signedInInsights = page.locator('section[aria-labelledby="insights-heading"]');
-  const consistencyInsight = signedInInsights
-    .locator("article")
-    .filter({ has: page.getByRole("heading", { name: "Training consistency", exact: true }) });
-  await expect(consistencyInsight).toContainText("n = 1");
-  await expect(consistencyInsight.getByText("Insufficient observations").first()).toBeVisible();
-  await consistencyInsight.locator("summary").click();
-  await expect(consistencyInsight.locator("ul > li")).toHaveCount(1);
-  await expect(page.getByRole("heading", { name: "Session duration trend" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Repeat-load rep performance" })).toBeVisible();
-  await expect(
-    page.getByText("Latest vs earliest needs at least 3 sessions at this load").first(),
-  ).toBeVisible();
-  const signedInRepeatLoad = page.locator('section[aria-labelledby="repeat-load-heading"]');
-  const benchRepeatLoad = signedInRepeatLoad
-    .locator("article")
-    .filter({ has: page.getByRole("heading", { name: "Barbell bench press" }) });
-  const group80 = benchRepeatLoad.locator("details").filter({ hasText: "80 kg" }).first();
-  await group80.locator("summary").click();
-  await expect(group80).toContainText("Earliest vs latest is withheld");
-  await expect(group80).toContainText("1 session at this exact load so far");
-
   // Date-range presets filter the exercise charts without changing observation rules.
   await expect(page.getByLabel("Date range")).toHaveValue("all");
   await page.getByLabel("Date range").selectOption("30");
@@ -322,19 +298,7 @@ test("public demo explorer tabs are interactive, fictional and fit a 320px viewp
   await expect(page.getByText("Public demo / fictional records only")).toBeVisible();
   await expect(page.getByRole("tab", { name: "Today" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("heading", { name: "A complete training block, read like your own" })).toBeVisible();
-
-  // M9 sample insights are fictional, gated and traceable to the 33 synthetic sessions.
-  await expect(page.getByRole("heading", { name: "Insights from the fictional log" })).toBeVisible();
-  const demoInsights = page.locator('section[aria-labelledby="insights-heading"]');
-  const demoConsistencyInsight = demoInsights
-    .locator("article")
-    .filter({ has: page.getByRole("heading", { name: "Training consistency", exact: true }) });
-  await expect(demoConsistencyInsight).toContainText("n = 33");
-  await expect(demoConsistencyInsight.getByText("Descriptive", { exact: true }).first()).toBeVisible();
-  await demoConsistencyInsight.locator("summary").click();
-  await expect(demoConsistencyInsight.locator("ul > li")).toHaveCount(33);
-  await expect(demoConsistencyInsight).toContainText("Supporting sessions (33 observations)");
-  await expectNoHorizontalOverflow(page, "/demo Today with insights @ 320px");
+  await expectNoHorizontalOverflow(page, "/demo Today @ 320px");
 
   // Today's shortcut buttons open the matching tabs.
   await page.getByRole("button", { name: "Explore sample progress" }).click();
@@ -343,31 +307,6 @@ test("public demo explorer tabs are interactive, fictional and fit a 320px viewp
   await expect(page.getByRole("heading", { name: "Session-by-session values" })).toBeVisible();
   await expect(page.getByText("Estimated 1RM by session (kg)")).toBeVisible();
   await expectNoHorizontalOverflow(page, "/demo Progress @ 320px");
-
-  // M9 session duration, consistency and repeat-load sections render tables/details at 320px.
-  await expect(page.getByRole("heading", { name: "Session duration trend" })).toBeVisible();
-  const demoDuration = page.locator('section[aria-labelledby="duration-trend-heading"]');
-  await expect(demoDuration).toContainText("n = 33");
-  await expect(demoDuration.getByRole("table")).toContainText("Lower A");
-  const demoConsistency = page.locator('section[aria-labelledby="consistency-heading"]');
-  await expect(demoConsistency).toContainText("Current streak");
-  await expect(demoConsistency).toContainText("Longest streak");
-  await demoConsistency.getByText("Per-week counts and definitions").click();
-  await expect(demoConsistency.getByRole("table")).toContainText("2026-");
-  await expect(demoConsistency).toContainText("Monday through Sunday");
-  const demoRepeatLoad = page.locator('section[aria-labelledby="repeat-load-heading"]');
-  const demoBenchCard = demoRepeatLoad
-    .locator("article")
-    .filter({ has: page.getByRole("heading", { name: "Barbell bench press" }) });
-  const demoGroup90 = demoBenchCard.locator("details").filter({ hasText: "90 kg" }).first();
-  await expect(demoGroup90).toContainText("n = 3");
-  await expect(demoGroup90).toContainText("Exploratory");
-  await expect(demoGroup90).toContainText("6 → 7 reps (+1)");
-  await demoGroup90.locator("summary").click();
-  await expect(demoGroup90).toContainText("Earliest:");
-  await expect(demoGroup90).toContainText("Change:");
-  await expect(demoGroup90.locator("ol > li")).toHaveCount(3);
-  await expectNoHorizontalOverflow(page, "/demo Progress M9 sections @ 320px");
 
   // Selecting a duration exercise switches the primary chart and volume support.
   const progressExercise = page.getByLabel("Demo exercise");

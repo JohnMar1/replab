@@ -14,12 +14,6 @@ import {
   Trophy,
 } from "lucide-react";
 import { ProgressChart, type ProgressChartDatum } from "@/components/progress-chart";
-import {
-  ConsistencySection,
-  DurationTrendSection,
-  RepeatLoadSection,
-} from "@/components/analytics-sections";
-import { InsightsPanel } from "@/components/insights-panel";
 import { buttonVariants } from "@/components/ui/button";
 import {
   buildContextExplorer,
@@ -35,15 +29,9 @@ import {
   computePersonalRecords,
   listExerciseRefs,
   summarizeSession,
+  weeklyFrequency,
   type MetricUnit,
 } from "@/lib/analytics/engine";
-import {
-  buildInsights,
-  buildRepeatLoadPerformance,
-  buildSessionDurationTrend,
-  buildTrainingConsistency,
-  type TrainingConsistency,
-} from "@/lib/analytics/insights";
 import type { AnalyticsWorkout } from "@/lib/analytics/types";
 import { mealStatusLabels } from "@/lib/context/labels";
 import type { CheckInFields } from "@/lib/types";
@@ -151,13 +139,11 @@ function StatCard({ label, value, hint }: { label: string; value: string; hint: 
 
 function DemoToday({
   workouts,
-  consistency,
-  demoNowIso,
+  frequency,
   onOpenTab,
 }: {
   workouts: AnalyticsWorkout[];
-  consistency: TrainingConsistency;
-  demoNowIso: string;
+  frequency: { weekStart: string; count: number }[];
   onOpenTab: (tab: TabId) => void;
 }) {
   const sorted = useMemo(
@@ -166,19 +152,9 @@ function DemoToday({
   );
   const latest = sorted[0] ?? null;
   const latestSummary = latest ? summarizeSession(latest) : null;
-  const frequency = consistency.windowPoints;
   const maxWeekCount = Math.max(...frequency.map((point) => point.count), 1);
-  const activeWeeks = consistency.activeWeeks;
+  const activeWeeks = frequency.filter((point) => point.count > 0).length;
   const totalSessions = workouts.length;
-  const insights = useMemo(
-    () =>
-      buildInsights(workouts, {
-        timezone: workouts[0]?.timezone ?? "Europe/Prague",
-        now: new Date(demoNowIso),
-        units: "kg",
-      }),
-    [workouts, demoNowIso],
-  );
   const refs = useMemo(() => listExerciseRefs(workouts), [workouts]);
   const benchKey = refs.find((ref) => ref.exerciseId === "bench")?.key ?? refs[0]?.key ?? null;
   const benchProgress = benchKey ? buildExerciseProgress(workouts, benchKey) : null;
@@ -306,41 +282,9 @@ function DemoToday({
                 </h2>
               </div>
               <span className="rounded-full border border-line bg-surface-2 px-2 py-0.5 font-mono text-[0.66rem] text-muted">
-                {consistency.windowActiveWeeks} of {frequency.length} weeks active
+                {activeWeeks} of {frequency.length} weeks active
               </span>
             </div>
-            <dl className="mt-3 grid grid-cols-2 gap-2">
-              <div className="rounded-lg border border-line bg-bg px-3 py-2">
-                <dt className="text-[0.6rem] font-semibold uppercase tracking-wide text-muted">
-                  Active weeks on record
-                </dt>
-                <dd className="mt-0.5 font-mono text-base font-bold">{consistency.activeWeeks}</dd>
-              </div>
-              <div className="rounded-lg border border-line bg-bg px-3 py-2">
-                <dt className="text-[0.6rem] font-semibold uppercase tracking-wide text-muted">
-                  Current streak
-                </dt>
-                <dd className="mt-0.5 font-mono text-base font-bold">
-                  {consistency.currentStreakWeeks} wk
-                </dd>
-              </div>
-              <div className="rounded-lg border border-line bg-bg px-3 py-2">
-                <dt className="text-[0.6rem] font-semibold uppercase tracking-wide text-muted">
-                  Longest streak
-                </dt>
-                <dd className="mt-0.5 font-mono text-base font-bold">
-                  {consistency.longestStreakWeeks} wk
-                </dd>
-              </div>
-              <div className="rounded-lg border border-line bg-bg px-3 py-2">
-                <dt className="text-[0.6rem] font-semibold uppercase tracking-wide text-muted">
-                  Sessions in last {consistency.windowWeeks} wk
-                </dt>
-                <dd className="mt-0.5 font-mono text-base font-bold">
-                  {consistency.windowSessions}
-                </dd>
-              </div>
-            </dl>
             <ol className="mt-4 grid grid-cols-12 gap-1" aria-label="Completed sample sessions per week">
               {frequency.map((point) => {
                 const date = new Date(`${point.weekStart}T12:00:00.000Z`);
@@ -370,8 +314,8 @@ function DemoToday({
             </ol>
             <p className="mt-3 text-xs leading-relaxed text-muted">
               Monday-based weeks in the session timezone. One week has no sessions (travel), so the
-              sample block covers {frequency.length} calendar weeks. Week definitions, active-week
-              streaks and sample-size labels stay visible; there is no opaque readiness score.
+              sample block covers {frequency.length} calendar weeks. Definitions stay visible; there is
+              no opaque readiness score.
             </p>
           </section>
 
@@ -402,15 +346,6 @@ function DemoToday({
           </section>
         </div>
       </div>
-
-      <InsightsPanel
-        insights={insights}
-        linkWorkouts={false}
-        eyebrow="Sample traceable insights"
-        heading="Insights from the fictional log"
-        description="Every statement below is derived deterministically from the synthetic 33-session block (fictional records only). Each shows its sample size, sample-size label, caveats and supporting sessions — no predictions, composite scores or causal claims."
-        className=""
-      />
     </div>
   );
 }
@@ -525,13 +460,7 @@ function DemoHistory({ workouts }: { workouts: AnalyticsWorkout[] }) {
 /* Progress                                                                   */
 /* -------------------------------------------------------------------------- */
 
-function DemoProgress({
-  workouts,
-  consistency,
-}: {
-  workouts: AnalyticsWorkout[];
-  consistency: TrainingConsistency;
-}) {
+function DemoProgress({ workouts }: { workouts: AnalyticsWorkout[] }) {
   const refs = useMemo(() => listExerciseRefs(workouts), [workouts]);
   const defaultKey = refs.find((ref) => ref.exerciseId === "bench")?.key ?? refs[0]?.key ?? "";
   const [selectedKey, setSelectedKey] = useState(defaultKey);
@@ -539,8 +468,6 @@ function DemoProgress({
   const activeKey = selectedRef?.key ?? "";
   const progress = selectedRef ? buildExerciseProgress(workouts, activeKey) : null;
   const records = useMemo(() => computePersonalRecords(workouts), [workouts]);
-  const durationTrend = useMemo(() => buildSessionDurationTrend(workouts), [workouts]);
-  const repeatLoad = useMemo(() => buildRepeatLoadPerformance(workouts), [workouts]);
   const record = records.find((item) => item.key === activeKey) ?? null;
 
   if (!selectedRef || !progress) {
@@ -595,7 +522,7 @@ function DemoProgress({
           : "distance";
 
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-4">
+    <div className="grid min-w-0 gap-4">
       <section className="surface-card min-w-0 p-4 md:p-6" aria-labelledby="demo-progress-heading">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -818,23 +745,6 @@ function DemoProgress({
           <p className="mt-3 text-xs leading-relaxed text-muted">{progress.e1rmUnsupportedReason}</p>
         ) : null}
       </section>
-
-      <DurationTrendSection
-        trend={durationTrend}
-        linkWorkouts={false}
-        rangeLabel="All 33 sample sessions"
-        className=""
-      />
-
-      <ConsistencySection consistency={consistency} className="" />
-
-      <RepeatLoadSection
-        performance={repeatLoad}
-        units="kg"
-        linkWorkouts={false}
-        rangeLabel="All 33 sample sessions"
-        className=""
-      />
     </div>
   );
 }
@@ -1129,11 +1039,11 @@ export function DemoExplorer({
 }) {
   const baseId = useId();
   const [tab, setTab] = useState<TabId>("today");
-  const consistency = useMemo(
+  const frequency = useMemo(
     () =>
-      buildTrainingConsistency(workouts, workouts[0]?.timezone ?? "Europe/Prague", {
+      weeklyFrequency(workouts, workouts[0]?.timezone ?? "Europe/Prague", {
+        weeks: weekCount,
         now: new Date(demoNowIso),
-        windowWeeks: weekCount,
       }),
     [workouts, weekCount, demoNowIso],
   );
@@ -1178,16 +1088,11 @@ export function DemoExplorer({
         className="mt-4"
       >
         {tab === "today" ? (
-          <DemoToday
-            workouts={workouts}
-            consistency={consistency}
-            demoNowIso={demoNowIso}
-            onOpenTab={setTab}
-          />
+          <DemoToday workouts={workouts} frequency={frequency} onOpenTab={setTab} />
         ) : tab === "history" ? (
           <DemoHistory workouts={workouts} />
         ) : tab === "progress" ? (
-          <DemoProgress workouts={workouts} consistency={consistency} />
+          <DemoProgress workouts={workouts} />
         ) : (
           <DemoContext workouts={workouts} />
         )}
