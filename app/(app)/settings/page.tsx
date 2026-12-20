@@ -16,6 +16,7 @@ import {
 } from "@/app/actions/privacy";
 import { DeleteAccountButton } from "@/components/delete-account-button";
 import { DeleteCheckInsButton } from "@/components/delete-check-ins-button";
+import { ImportPanel } from "@/components/import-panel";
 import { PageHeader } from "@/components/page-header";
 import { SettingsForm } from "@/components/settings-form";
 import { buttonVariants } from "@/components/ui/button";
@@ -74,7 +75,7 @@ export default async function SettingsPage({
       <PageHeader
         eyebrow="Settings"
         title="Account & workspace"
-        description="Manage your profile, units, timezone, optional context consent, data export and account deletion. Export or delete data at any time."
+        description="Manage your profile, units, timezone, optional context consent, data export, import and account deletion. Export, import or delete data at any time."
       />
 
       {message ? (
@@ -235,10 +236,13 @@ export default async function SettingsPage({
           ))}
         </div>
         <p className="mt-3 text-[0.68rem] leading-relaxed text-muted">
-          CSV files open in spreadsheets. Full JSON is the complete record, including nested routine
-          plans, workout sets, experiment criteria versions and observation membership.
+          CSV files open in spreadsheets, including per-session summaries and routine targets. Full
+          JSON is the complete record, including nested routine plans, workout sets, exercise facts,
+          experiment criteria versions and observation membership.
         </p>
       </section>
+
+      <ImportPanel />
 
       <section aria-labelledby="delete-context-heading" className="surface-card p-5 md:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">

@@ -3,6 +3,7 @@ import type { AppDb } from "../db";
 import {
   checkIns,
   consents,
+  exercises,
   experimentObservations,
   experiments,
   experimentVersions,
@@ -132,8 +133,11 @@ export async function loadExportBundle(
     ]);
 
   const routineExerciseIds = routineExerciseRows.map((row) => row.id);
+  const routineExerciseCatalogIds = Array.from(
+    new Set(routineExerciseRows.map((row) => row.exerciseId)),
+  );
   const workoutExerciseIds = workoutExerciseRows.map((row) => row.id);
-  const [routineSetRows, workoutSetRows] = await Promise.all([
+  const [routineSetRows, workoutSetRows, routineCatalogRows] = await Promise.all([
     routineExerciseIds.length
       ? db
           .select()
@@ -148,7 +152,11 @@ export async function loadExportBundle(
           .where(inArray(workoutSets.workoutExerciseId, workoutExerciseIds))
           .orderBy(asc(workoutSets.setIndex))
       : [],
+    routineExerciseCatalogIds.length
+      ? db.select().from(exercises).where(inArray(exercises.id, routineExerciseCatalogIds))
+      : [],
   ]);
+  const exerciseById = new Map(routineCatalogRows.map((row) => [row.id, row]));
 
   const routineSetsByExercise = new Map<string, ExportRoutineSet[]>();
   for (const set of routineSetRows) {
@@ -170,9 +178,14 @@ export async function loadExportBundle(
   const routineExercisesByRoutine = new Map<string, ExportRoutineExercise[]>();
   for (const exercise of routineExerciseRows) {
     const list = routineExercisesByRoutine.get(exercise.routineId) ?? [];
+    const catalog = exerciseById.get(exercise.exerciseId);
     list.push({
       id: exercise.id,
       exerciseId: exercise.exerciseId,
+      exerciseName: catalog?.name ?? "Unknown exercise",
+      exerciseMetric: catalog?.metric ?? "load",
+      loadConvention: catalog?.convention ?? null,
+      exerciseEquipment: catalog?.equipment ?? "",
       position: exercise.position,
       restSeconds: exercise.restSeconds,
       notes: exercise.notes,

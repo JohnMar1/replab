@@ -1,4 +1,15 @@
-import type { ExerciseSnapshot, ExperimentStatus, MealStatus, SetType, Units, WorkoutStatus } from "../types";
+import { summarizeSession, type SessionSummary } from "../analytics/engine";
+import type { AnalyticsWorkout } from "../analytics/types";
+import type {
+  ExerciseMetric,
+  ExerciseSnapshot,
+  ExperimentStatus,
+  LoadConvention,
+  MealStatus,
+  SetType,
+  Units,
+  WorkoutStatus,
+} from "../types";
 
 export const EXPORT_APP = "RepLab";
 export const EXPORT_SCHEMA_VERSION = "1";
@@ -28,6 +39,11 @@ export interface ExportRoutineSet {
 export interface ExportRoutineExercise {
   id: string;
   exerciseId: string;
+  /** Exercise facts captured at export time so another account can resolve it. */
+  exerciseName: string;
+  exerciseMetric: ExerciseMetric;
+  loadConvention: LoadConvention | null;
+  exerciseEquipment: string;
   position: number;
   restSeconds: number | null;
   notes: string | null;
@@ -176,12 +192,27 @@ export interface ExportBundle {
   consents: ExportConsent[];
 }
 
-export type CsvDataset = "workouts" | "check-ins" | "experiments" | "consents";
+export type CsvDataset =
+  | "workouts"
+  | "sessions"
+  | "routines"
+  | "check-ins"
+  | "experiments"
+  | "consents";
 
-export const CSV_DATASETS: CsvDataset[] = ["workouts", "check-ins", "experiments", "consents"];
+export const CSV_DATASETS: CsvDataset[] = [
+  "workouts",
+  "sessions",
+  "routines",
+  "check-ins",
+  "experiments",
+  "consents",
+];
 
 export const CSV_DATASET_LABELS: Record<CsvDataset, string> = {
   workouts: "Workouts and sets",
+  sessions: "Session summary",
+  routines: "Routines and targets",
   "check-ins": "Check-ins and context",
   experiments: "Experiment criteria versions",
   consents: "Consent history",
@@ -473,6 +504,147 @@ function consentRows(bundle: ExportBundle): unknown[][] {
   ]);
 }
 
+const ROUTINE_COLUMNS = [
+  "routine_id",
+  "routine_title",
+  "routine_description",
+  "routine_folder",
+  "routine_archived_at",
+  "routine_created_at",
+  "routine_updated_at",
+  "exercise_position",
+  "exercise_id",
+  "exercise_name",
+  "exercise_metric",
+  "load_convention",
+  "exercise_equipment",
+  "exercise_rest_seconds",
+  "exercise_notes",
+  "set_index",
+  "set_type",
+  "target_reps_min",
+  "target_reps_max",
+  "target_load_kg",
+  "target_rpe",
+  "target_duration_seconds",
+  "target_distance_m",
+];
+
+function routineRows(bundle: ExportBundle): unknown[][] {
+  const rows: unknown[][] = [];
+  for (const routine of bundle.routines) {
+    const base = [
+      routine.id,
+      routine.title,
+      routine.description,
+      routine.folder,
+      routine.archivedAt,
+      routine.createdAt,
+      routine.updatedAt,
+    ];
+    if (routine.exercises.length === 0) {
+      rows.push([...base, ...Array.from({ length: ROUTINE_COLUMNS.length - base.length }, () => null)]);
+      continue;
+    }
+    for (const exercise of routine.exercises) {
+      const exerciseBase = [
+        ...base,
+        exercise.position,
+        exercise.exerciseId,
+        exercise.exerciseName,
+        exercise.exerciseMetric,
+        exercise.loadConvention,
+        exercise.exerciseEquipment,
+        exercise.restSeconds,
+        exercise.notes,
+      ];
+      if (exercise.sets.length === 0) {
+        rows.push([
+          ...exerciseBase,
+          ...Array.from({ length: ROUTINE_COLUMNS.length - exerciseBase.length }, () => null),
+        ]);
+        continue;
+      }
+      for (const set of exercise.sets) {
+        rows.push([
+          ...exerciseBase,
+          set.setIndex,
+          set.setType,
+          set.targetRepsMin,
+          set.targetRepsMax,
+          set.targetLoadKg,
+          set.targetRpe,
+          set.targetDurationSeconds,
+          set.targetDistanceM,
+        ]);
+      }
+    }
+  }
+  return rows;
+}
+
+const SESSION_COLUMNS = [
+  "workout_id",
+  "workout_title",
+  "workout_status",
+  "workout_start_at",
+  "workout_end_at",
+  "workout_timezone",
+  "duration_seconds",
+  "total_sets",
+  "completed_sets",
+  "working_sets",
+  "warmup_sets",
+  "drop_sets",
+  "failure_sets",
+  "incomplete_sets",
+  "exercise_count",
+  "volume_load_kg",
+  "volume_excluded_sets",
+  "check_in_id",
+  "check_in_captured_at",
+];
+
+function sessionSummaryForExport(workout: ExportWorkout): SessionSummary {
+  return summarizeSession({
+    ...workout,
+    context: null,
+    source: "real",
+  } as AnalyticsWorkout);
+}
+
+function sessionRows(bundle: ExportBundle): unknown[][] {
+  const checkInByWorkout = new Map<string, ExportCheckIn>();
+  for (const checkIn of bundle.checkIns) {
+    if (checkIn.workoutId) checkInByWorkout.set(checkIn.workoutId, checkIn);
+  }
+  return bundle.workouts.map((workout) => {
+    const summary = sessionSummaryForExport(workout);
+    const checkIn = checkInByWorkout.get(workout.id);
+    return [
+      workout.id,
+      workout.title,
+      workout.status,
+      workout.startAt,
+      workout.endAt,
+      workout.timezone,
+      summary.durationSeconds,
+      summary.totalSets,
+      summary.completedSets,
+      summary.workingSets,
+      summary.warmupSets,
+      summary.dropSets,
+      summary.failureSets,
+      summary.incompleteSets,
+      summary.exerciseCount,
+      summary.volumeKg,
+      summary.volumeExcludedSets,
+      checkIn?.id ?? null,
+      checkIn?.capturedAt ?? null,
+    ];
+  });
+}
+
 /** Builds one UTF-8 CSV document. Every dataset is scoped to the bundle's user. */
 export function buildCsv(bundle: ExportBundle, dataset: CsvDataset): string {
   let columns: string[];
@@ -481,6 +653,14 @@ export function buildCsv(bundle: ExportBundle, dataset: CsvDataset): string {
     case "workouts":
       columns = WORKOUT_COLUMNS;
       rows = workoutRows(bundle);
+      break;
+    case "sessions":
+      columns = SESSION_COLUMNS;
+      rows = sessionRows(bundle);
+      break;
+    case "routines":
+      columns = ROUTINE_COLUMNS;
+      rows = routineRows(bundle);
       break;
     case "check-ins":
       columns = CHECK_IN_COLUMNS;
