@@ -82,13 +82,22 @@ function RoutineCard({ routine, archived = false }: { routine: RoutineSummary; a
                 Start workout
               </Button>
             </form>
-            <Link href={`/routines/${routine.id}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+            <Link
+              href={`/routines/${routine.id}`}
+              aria-label={`Edit ${routine.title} routine`}
+              className={buttonVariants({ variant: "secondary", size: "sm" })}
+            >
               <Pencil aria-hidden="true" className="size-4" />
               Edit
             </Link>
             <form action={duplicateRoutineAction}>
               <input type="hidden" name="routineId" value={routine.id} />
-              <Button type="submit" variant="secondary" size="sm">
+              <Button
+                type="submit"
+                variant="secondary"
+                size="sm"
+                aria-label={`Duplicate ${routine.title} routine`}
+              >
                 <Copy aria-hidden="true" className="size-4" />
                 Duplicate
               </Button>

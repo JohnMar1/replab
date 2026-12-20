@@ -151,7 +151,35 @@ test("full training journey: routine, workout, offline draft recovery, analytics
   await expect(page.getByRole("link", { name: "Upper A" }).first()).toBeVisible();
   await expect(page.getByText("3 fields")).toBeVisible();
 
+  // The next session shows a read-only reference, and quick-apply copies only
+  // into blank rows. Its configured rest timer stays handy while logging.
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/train");
+  await page.getByRole("button", { name: "Start workout" }).click();
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "How are you starting this session?" })).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Skip" }).click();
+  const secondBench = page
+    .locator("article")
+    .filter({ has: page.getByRole("heading", { name: "Barbell bench press" }) });
+  await expect(secondBench.getByText("Last time")).toBeVisible();
+  await secondBench.getByRole("button", { name: "Apply to blank sets" }).click();
+  const secondRows = secondBench.locator("ol > li");
+  await expect(secondRows.nth(0).getByLabel("Load (kg)")).toHaveValue("80");
+  await expect(secondRows.nth(0).getByLabel("Reps")).toHaveValue("5");
+  await expect(secondRows.nth(1).getByLabel("Load (kg)")).toHaveValue("82.5");
+  await expectNoHorizontalOverflow(page, "active workout @ 320px");
+  await secondRows.nth(0).getByRole("button", { name: "Mark set 1 complete" }).click();
+  const restTimer = page.getByRole("timer");
+  await expect(restTimer).toBeVisible();
+  await expect(restTimer.getByRole("button", { name: "+30s" })).toBeVisible();
+  await restTimer.getByRole("button", { name: "+30s" }).click();
+  await expectNoHorizontalOverflow(page, "active workout with rest timer @ 320px");
+  await page.getByRole("button", { name: "Finish workout" }).first().click();
+  await page.getByRole("dialog").getByRole("button", { name: "Finish workout" }).click();
+  await expect(page).toHaveURL(/\/workouts\/[^/]+\?finished=1$/);
+
   // Progress and the context explorer show real values plus honest small-sample caveats.
+  await page.goto("/history");
   await page.getByRole("link", { name: "Progress", exact: true }).click();
   await expect(page).toHaveURL(/\/progress$/);
   await expect(page.getByRole("heading", { name: "Performance & context explorer" })).toBeVisible();
@@ -168,7 +196,7 @@ test("full training journey: routine, workout, offline draft recovery, analytics
   await expect(page.getByRole("heading", { name: /Repeat-load reps/ })).toBeVisible();
   await expect(page.getByText("Traceable insights for this view")).toBeVisible();
   await expect(page.getByText("Latest vs earliest is hidden because fewer than 3 sessions exist at this exact load.").first()).toBeVisible();
-  const insightEvidence = page.locator("details summary").filter({ hasText: "Evidence (1 session)" }).first();
+  const insightEvidence = page.locator("details summary").filter({ hasText: "Evidence (2 sessions)" }).first();
   await insightEvidence.click();
   await expect(page.getByText(/Completed session counted in week of/).first()).toBeVisible();
 
@@ -228,13 +256,14 @@ test("full training journey: routine, workout, offline draft recovery, analytics
   expect(bundle.schemaVersion).toBe("1");
   expect(bundle.user.email).toBe(email);
   expect(bundle.counts.routines).toBe(1);
-  expect(bundle.counts.workouts).toBe(1);
+  expect(bundle.counts.workouts).toBe(2);
   expect(bundle.counts.checkIns).toBe(1);
   expect(bundle.counts.experiments).toBe(1);
-  expect(bundle.workouts[0].title).toBe("Upper A");
-  expect(bundle.workouts[0].exercises[0].sets.map((set) => set.actualLoadKg)).toEqual([80, 82.5]);
+  const firstWorkout = bundle.workouts.find((workout) => workout.title === "Upper A");
+  expect(firstWorkout).toBeDefined();
+  expect(firstWorkout?.exercises[0].sets.map((set) => set.actualLoadKg)).toEqual([80, 82.5]);
   expect(bundle.experiments[0].versions.length).toBe(1);
-  expect(bundle.experiments[0].observations.length).toBe(1);
+  expect(bundle.experiments[0].observations.length).toBe(2);
   expect(jsonText).not.toContain(PASSWORD);
   expect(jsonText).not.toMatch(/passwordHash|sessionToken|accessToken|refreshToken/i);
 

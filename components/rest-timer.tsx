@@ -141,27 +141,26 @@ export function RestTimerBar({
   const progress = total > 0 ? Math.min(100, Math.max(0, (1 - remaining / total) * 100)) : 100;
   return (
     <div
-      className="mb-3 rounded-lg border border-line bg-bg px-3 py-2.5"
+      className="sticky top-[3.5rem] z-10 mb-3 rounded-lg border border-accent/35 bg-surface px-3 py-2.5 shadow-[var(--shadow)]"
       role="timer"
       aria-label={isComplete ? "Rest complete" : `Rest timer ${formatTimerClock(remaining)} remaining`}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <span
-          className={
-            "flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide " +
-            (isComplete ? "text-accent" : "text-ink")
-          }
-        >
+        <span className={"flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide " + (isComplete ? "text-accent" : "text-ink")}>
           <Timer aria-hidden="true" className="size-4" />
           {isComplete ? "Rest complete" : "Rest"}
         </span>
         <span className="font-mono text-lg font-bold tabular-nums">{formatTimerClock(remaining)}</span>
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
           {!isComplete ? (
             <Button type="button" variant="ghost" size="sm" onClick={() => onAdd(30)}>
               +30s
             </Button>
-          ) : null}
+          ) : (
+            <Button type="button" variant="secondary" size="sm" onClick={() => onAdd(total)}>
+              Restart {formatTimerClock(total)}
+            </Button>
+          )}
           <Button type="button" variant="ghost" size="sm" onClick={onClear}>
             {isComplete ? "Dismiss" : "Skip rest"}
           </Button>

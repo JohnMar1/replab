@@ -3,7 +3,7 @@
 **Spec:** [`docs/spec.md`](./spec.md) v0.1 (draft)  
 **Audit date:** 2026-12-20  
 **Verification:** `npm run lint`, `npm run typecheck`, `npm test` (105 tests in 14 files),
-`npm run test:e2e` (5 Playwright tests against a production build), `npm run build`.
+`npx playwright test` (5 Playwright tests against a production build), `npm run build`.
 
 This document checks the implementation against the specification section by section.
 Statuses are deliberately conservative: **Implemented** means the behavior exists with
@@ -74,7 +74,7 @@ Evidence: `app/`, `lib/analytics/`, `lib/context/`, `docs/spec.md`.
 
 - Exercises show planned sets, targets and **previous comparable values** as a read-only "Last time" reference from completed working sets of the latest earlier comparable session (`lib/analytics/reference.ts`, `components/active-workout.tsx`; unit tests in `tests/analytics.test.ts`).
 - Metric-specific inputs for all seven exercise metric types (`lib/workouts/validation.ts`, `components/active-workout.tsx`, `tests/workouts.test.ts` "validates metrics"), plus optional RPE, set type (warm-up/normal/drop/failure), note and exercise note.
-- Mark sets complete; add/delete/reorder sets and exercises; replace/change exercise; optional rest timer (`components/rest-timer.tsx`).
+- Mark sets complete; add/delete/reorder sets and exercises; replace/change exercise; optional sticky rest timer with extension/restart/skip controls. Previous values can be applied only to wholly blank incomplete sets; typed and completed results are preserved (`components/active-workout.tsx`, `components/rest-timer.tsx`, mobile E2E).
 - Autosave after each change with optimistic versioning, idempotent mutation ids and conflict handling; interrupted sessions resume without duplication; device-local draft recovery (`components/active-workout.tsx`, `lib/workouts/local-draft.ts`, `tests/workouts.test.ts`, `tests/local-draft.test.ts`).
 - Finish requires explicit confirmation and shows summary/timestamps; abandon/delete require confirmation; completed workouts can be edited and derived analytics recompute (`lib/workouts/service.ts`, `tests/workouts.test.ts`, `tests/history.test.ts`).
 
@@ -220,6 +220,7 @@ Security requirements: every private route checks the server-side session and ow
 | User A cannot see/edit/link/export/delete user B's records | Verified | `tests/db.test.ts`, `tests/routines.test.ts`, `tests/workouts.test.ts`, `tests/check-ins.test.ts`, `tests/history.test.ts`, `tests/experiments.test.ts`, `tests/privacy.test.ts`. |
 | Demo without credentials, synthetic data only | Verified | `/demo` route, `lib/analytics/sample.ts`, `fixtures/workouts.js`, E2E public route overflow check. |
 | Mobile check-in, keyboard navigation, loading/empty/error states, readable charts | Verified | E2E skip link + 320/768 overflow checks, responsive audit at 320/390/768/1024/1440px, chart table alternatives, empty states. |
+| M10 gym-ready mobile logging: apply previous values, rest controls, navigation, offline retry and finish safety | Verified | `e2e/replab.spec.ts` full training journey at 320px covers safe previous-value apply, active rest timer +30s, workout navigation/finish, and existing offline draft recovery/retry. |
 | Export/deletion tested; no secrets or sensitive data in Git/logs | Verified | `tests/privacy.test.ts`, E2E JSON/CSV secret assertions + account deletion; `.env*` ignored, `.env.example` placeholders. |
 | Public repo contains license, demo, setup, testing and deployment docs | Partial | Demo/setup/testing/deployment docs present; license intentionally pending approval. |
 

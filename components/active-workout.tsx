@@ -12,6 +12,7 @@ import {
   CircleAlert,
   Cloud,
   CloudOff,
+  CopyCheck,
   Flag,
   Plus,
   RefreshCw,
@@ -474,7 +475,7 @@ function MetricField({
         className="field-input h-11 px-2.5 font-mono text-base disabled:opacity-40"
         type="number"
         inputMode={inputMode}
-        step={step}
+        step={step ?? "any"}
         value={value}
         disabled={disabled}
         placeholder={placeholder ?? "—"}
@@ -686,6 +687,7 @@ function ExerciseCard({
   onToggleComplete,
   onRemoveSet,
   onToggleNote,
+  onApplyPrevious,
 }: {
   exercise: DraftExercise;
   index: number;
@@ -705,10 +707,20 @@ function ExerciseCard({
   onToggleComplete: (setId: string) => void;
   onRemoveSet: (setId: string) => void;
   onToggleNote: (setId: string) => void;
+  onApplyPrevious: () => void;
 }) {
   const { snapshot } = exercise;
   const convention = conventionLabels[snapshot.convention as LoadConvention] ?? null;
   const completedCount = exercise.sets.filter((set) => set.completedAt !== null).length;
+  const hasBlankSet = exercise.sets.some(
+    (set) =>
+      set.completedAt === null &&
+      set.load.trim() === "" &&
+      set.reps.trim() === "" &&
+      set.rpe.trim() === "" &&
+      set.duration.trim() === "" &&
+      set.distance.trim() === "",
+  );
 
   return (
     <article className="surface-card overflow-hidden">
@@ -801,6 +813,10 @@ function ExerciseCard({
               Read-only reference from completed working sets; not counted as this session&apos;s
               results.
             </p>
+            <Button type="button" variant="secondary" size="sm" className="mt-2" onClick={onApplyPrevious} disabled={!hasBlankSet}>
+              <CopyCheck aria-hidden="true" className="size-3.5" />
+              Apply to blank sets
+            </Button>
           </div>
         ) : null}
 
@@ -1524,6 +1540,57 @@ export function ActiveWorkout({
     setNoteOpen((current) => ({ ...current, [setId]: !current[setId] }));
   }
 
+  function applyPrevious(exerciseId: string) {
+    const exercise = draft.exercises.find((item) => item.id === exerciseId);
+    if (!exercise) return;
+    const reference = previousReferences[exerciseComparableKey(exercise)];
+    if (!reference) return;
+    const rows = exercise.sets.filter(
+      (set) =>
+        set.completedAt === null &&
+        set.load.trim() === "" &&
+        set.reps.trim() === "" &&
+        set.rpe.trim() === "" &&
+        set.duration.trim() === "" &&
+        set.distance.trim() === "",
+    );
+    if (rows.length === 0) return;
+    setDraft((current) => ({
+      ...current,
+      exercises: current.exercises.map((item) => {
+        if (item.id !== exerciseId) return item;
+        const emptyRows = item.sets.filter(
+          (set) =>
+            set.completedAt === null &&
+            set.load.trim() === "" &&
+            set.reps.trim() === "" &&
+            set.rpe.trim() === "" &&
+            set.duration.trim() === "" &&
+            set.distance.trim() === "",
+        );
+        let nextRow = 0;
+        return {
+          ...item,
+          sets: item.sets.map((set) => {
+            if (!emptyRows.some((row) => row.id === set.id)) return set;
+            const previous = reference.sets[nextRow % reference.sets.length];
+            nextRow += 1;
+            return {
+              ...set,
+              load: displayInputFromKg(previous.actualLoadKg, units),
+              reps: previous.actualReps === null ? "" : String(previous.actualReps),
+              rpe: previous.actualRpe === null ? "" : String(previous.actualRpe),
+              duration: previous.durationSeconds === null ? "" : String(previous.durationSeconds),
+              distance: previous.distanceM === null ? "" : String(previous.distanceM),
+              error: null,
+            };
+          }),
+        };
+      }),
+    }));
+    setDraftNotice(`Previous session values copied into ${rows.length} blank set${rows.length === 1 ? "" : "s"}. Review or change them before completing each set.`);
+  }
+
   /* ------------------------------- actions ------------------------------- */
 
   async function handleRetry() {
@@ -1942,6 +2009,7 @@ export function ActiveWorkout({
               onToggleComplete={(setId) => toggleSetComplete(exercise.id, setId)}
               onRemoveSet={(setId) => removeSet(exercise.id, setId)}
               onToggleNote={toggleNote}
+              onApplyPrevious={() => applyPrevious(exercise.id)}
             />
           ))
         )}

@@ -351,7 +351,7 @@ sample-size-gated analyses grounded in actual observations.
   scores. Verified with 105 unit/integration tests in 14 files, lint, typecheck,
   production build and 5 Playwright specs including 320px demo/Today/Progress flows.
 
-### M10 - Gym-ready workout experience and UI polish (next)
+### M10 - Gym-ready workout experience and UI polish
 
 Priority 3. Reduce taps and cognitive load during real gym use and make the whole product
 feel like one coherent, original tool.
@@ -370,3 +370,13 @@ feel like one coherent, original tool.
   time, navigation, offline state) at phone widths with no horizontal overflow; visual
   hierarchy and state coverage reviewed across every signed-in screen; no regressions in
   existing E2E journey.
+- **Status:** complete. The active logger now applies prior comparable-session values only
+  into wholly blank, incomplete sets, with clear copied-value messaging and no overwrite of
+  entered or completed results. The rest timer stays sticky below the app header, has
+  high-contrast state/progress, one-tap extension, restart and dismiss/skip controls. Numeric
+  set inputs accept fractional loads on mobile keyboards. Routine actions have unambiguous
+  per-routine accessible names; completed workout review already surfaces linked previous
+  session comparisons. The full E2E journey now exercises previous-value fill, timer
+  extension and navigation at 320px, in addition to the pre-existing offline-retry and
+  finish-confirmation checks. Verified with the full unit suite, lint, typecheck,
+  production build and Playwright suite.
