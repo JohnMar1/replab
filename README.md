@@ -41,13 +41,24 @@ is required for local development.
 Create an account at `/sign-up`, or explore the synthetic data preview at `/demo`
 (no account required, fictional records only). The demo renders a deterministic 33-session,
 12-week training block with interactive Today, History, Progress and Context explorer tabs
-that reuse the same analytics and sample-size guardrails as the signed-in app.
+that reuse the same analytics and sample-size guardrails as the signed-in app. Its Today tab
+and Progress tab also render the traceable sample insights, duration trend, consistency
+streaks and repeat-load sections against the synthetic sessions.
 
-Once you have finished sessions, `/history` lists and filters them with a local-timezone
-calendar, and `/progress` shows estimated 1RM trends, working-set volume, session
-frequency, personal records and the observational context explorer. Progress lets you
-pick an exercise and a date range (all time or last 30/90/180/365 days) for the charts
-and session table. Each exercise card in an active or edited workout shows a read-only
+Once you have finished sessions, `/today` shows traceable insights derived deterministically
+from your completed workouts (training consistency, session duration, latest-vs-earliest
+estimated 1RM change and supported observational context-factor comparisons), each with
+sample size (`n<3` insufficient, 3–7 exploratory, 8+ descriptive), caveats and expandable
+evidence links to the contributing sessions. There are no readiness scores, predictions or
+causal claims. `/history` lists and filters sessions with a local-timezone calendar, and
+`/progress` shows estimated 1RM trends, working-set volume, personal records, the
+observational context explorer, a range-filtered session duration trend chart/table,
+explicit training-consistency definitions with week streaks and per-week counts, and
+repeat-load rep performance grouped by exact recorded load for comparable weighted exercises
+(latest vs earliest only when at least 3 sessions share that load). Progress lets you pick an
+exercise and a date range (all time or last 30/90/180/365 days) for the charts, duration and
+repeat-load sections and session table; consistency always reports all recorded history
+plus an 8-week window. Each exercise card in an active or edited workout shows a read-only
 "Last time" reference from the latest earlier comparable session, and completed workout
 details compare each exercise with its previous comparable session (estimated 1RM,
 working-set volume and working-set count). Completed workouts can be edited from their

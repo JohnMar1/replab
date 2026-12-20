@@ -23,10 +23,21 @@ import {
   buildExerciseProgress,
   computePersonalRecords,
   listExerciseRefs,
-  weeklyFrequency,
   type MetricUnit,
 } from "@/lib/analytics/engine";
+import {
+  buildInsights,
+  buildRepeatLoadPerformance,
+  buildSessionDurationTrend,
+  buildTrainingConsistency,
+} from "@/lib/analytics/insights";
 import { loadAnalyticsWorkouts } from "@/lib/analytics/repository";
+import {
+  ConsistencySection,
+  DurationTrendSection,
+  RepeatLoadSection,
+} from "@/components/analytics-sections";
+import { InsightsPanel } from "@/components/insights-panel";
 import {
   PROGRESS_RANGE_OPTIONS,
   normalizeProgressRange,
@@ -313,7 +324,14 @@ export default async function ProgressPage({
   const progress = selectedRef
     ? buildExerciseProgress(workouts, selectedRef.key, { since: rangeStart })
     : null;
-  const frequency = weeklyFrequency(workouts, timezone, { weeks: 8, now });
+  const consistency = buildTrainingConsistency(workouts, timezone, { now, windowWeeks: 8 });
+  const durationTrend = buildSessionDurationTrend(workouts, { since: rangeStart });
+  const repeatLoad = buildRepeatLoadPerformance(workouts, { since: rangeStart });
+  const insights = buildInsights(workouts, {
+    timezone,
+    now,
+    units: units === "lb" ? "lb" : "kg",
+  });
 
   if (workouts.length === 0 || !selectedRef) {
     return (
@@ -365,8 +383,6 @@ export default async function ProgressPage({
     : null;
 
   const metricUnit = explorer.outcome?.unit ?? "kg";
-  const totalRecentSessions = frequency.reduce((sum, point) => sum + point.count, 0);
-  const maxWeekCount = Math.max(...frequency.map((point) => point.count), 1);
 
   const e1rmChartData: ProgressChartDatum[] = (progress?.points ?? []).map((point) => ({
     id: point.workoutId,
@@ -663,55 +679,20 @@ export default async function ProgressPage({
         </>
       )}
 
-      {/* Session frequency */}
-      <section className="surface-card mt-5 p-4 md:p-5" aria-labelledby="frequency-heading">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <h2 id="frequency-heading" className="flex items-center gap-2 text-lg font-bold tracking-tight">
-              <BarChart3 aria-hidden="true" className="size-4 text-accent" />
-              Session frequency
-            </h2>
-            <p className="mt-0.5 text-xs text-muted">
-              Completed workouts per week, Monday start in your saved timezone · abandoned sessions excluded
-            </p>
-          </div>
-          <span className="rounded-full border border-line bg-surface-2 px-2 py-0.5 font-mono text-[0.66rem] text-muted">
-            {totalRecentSessions} in last {frequency.length} weeks
-          </span>
-        </div>
+      <InsightsPanel insights={insights} />
 
-        <ol className="mt-4 grid grid-cols-8 gap-1 sm:gap-2" aria-label="Completed sessions per week">
-          {frequency.map((point) => {
-            const date = new Date(`${point.weekStart}T12:00:00.000Z`);
-            const label = formatDate(date, "UTC");
-            const shortLabel = new Intl.DateTimeFormat("en", {
-              month: "short",
-              day: "numeric",
-              timeZone: "UTC",
-            }).format(date);
-            const height = point.count === 0 ? 4 : Math.max(10, Math.round((point.count / maxWeekCount) * 100));
-            return (
-              <li
-                key={point.weekStart}
-                className="flex min-w-0 flex-col items-center gap-1.5"
-                aria-label={`Week of ${label}: ${point.count} completed session${point.count === 1 ? "" : "s"}`}
-                title={`Week of ${label}: ${point.count}`}
-              >
-                <span className="font-mono text-xs font-bold">{point.count}</span>
-                <span className="flex h-24 w-full max-w-10 items-end justify-center rounded-md border border-line bg-bg p-1">
-                  <span
-                    className={"block w-full rounded-sm " + (point.count > 0 ? "bg-accent" : "bg-line")}
-                    style={{ height: `${height}%` }}
-                  />
-                </span>
-                <span className="whitespace-nowrap text-center text-[0.6rem] leading-tight text-muted sm:text-[0.66rem]">
-                  {shortLabel}
-                </span>
-              </li>
-            );
-          })}
-        </ol>
-      </section>
+      <DurationTrendSection
+        trend={durationTrend}
+        rangeLabel={progressRangeLabel(range)}
+      />
+
+      <ConsistencySection consistency={consistency} />
+
+      <RepeatLoadSection
+        performance={repeatLoad}
+        units={units}
+        rangeLabel={progressRangeLabel(range)}
+      />
 
       <PersonalRecordsSection workouts={workouts} units={units} />
 
