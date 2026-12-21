@@ -16,6 +16,7 @@ import {
   type RepeatLoadResult,
   type TrainingConsistencyResult,
 } from "@/lib/analytics/insights";
+import type { MuscleExposureResult } from "@/lib/analytics/muscle-exposure";
 import type { Units } from "@/lib/types";
 import { formatDate, formatNumber, fromKg } from "@/lib/utils";
 import { formatSeconds } from "@/lib/workouts/format";
@@ -166,6 +167,118 @@ export function DurationTrendSection({
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Muscle-group training exposure                                             */
+/* -------------------------------------------------------------------------- */
+
+export function MuscleExposureSection({ result }: { result: MuscleExposureResult }) {
+  const maxAverage = Math.max(...result.groups.map((group) => group.averagePerWeek), 1);
+  const maxWeekly = Math.max(
+    ...result.weeks.flatMap((week) => Object.values(week.values)),
+    1,
+  );
+
+  return (
+    <section className="surface-card mt-5 min-w-0 p-4 md:p-5" aria-labelledby="muscle-exposure-heading">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="eyebrow">Training distribution</p>
+          <h2 id="muscle-exposure-heading" className="mt-1 text-lg font-bold tracking-tight">
+            Muscle-group set exposure
+          </h2>
+          <p className="mt-1 max-w-3xl text-xs leading-relaxed text-muted">
+            Completed normal working sets across the last {result.weeks.length} Monday-based weeks.
+            Primary muscle groups count as 1 set-equivalent and secondary groups as 0.5. This is a
+            catalog-based tracking heuristic, not a training target or measure of physiological stimulus.
+          </p>
+        </div>
+        <span className="rounded-full border border-line bg-surface-2 px-2.5 py-1 text-xs font-semibold text-muted">
+          {result.unmappedWorkingSets} unmapped working sets
+        </span>
+      </div>
+
+      <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {result.groups.map((group) => (
+          <article key={group.name} className="rounded-lg border border-line bg-bg px-3 py-2.5">
+            <div className="flex items-start justify-between gap-2">
+              <h3 className="text-sm font-semibold">{group.name}</h3>
+              <span className="font-mono text-sm font-bold">
+                {formatNumber(group.averagePerWeek, 1)}
+                <span className="ml-1 text-[0.65rem] font-normal text-muted">eq/wk</span>
+              </span>
+            </div>
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
+              <div
+                className="h-full rounded-full bg-accent"
+                style={{ width: `${Math.min(100, (group.averagePerWeek / maxAverage) * 100)}%` }}
+              />
+            </div>
+            <p className="mt-2 text-[0.68rem] text-muted">
+              {formatNumber(group.primarySetEquivalents, 1)} primary ·{" "}
+              {formatNumber(group.secondarySetEquivalents, 1)} secondary equivalent ·{" "}
+              {group.sessions} sessions
+              {group.lastTrainedDate ? ` · last ${group.lastTrainedDate}` : ""}
+            </p>
+          </article>
+        ))}
+      </div>
+
+      {result.unmappedWorkingSets > 0 ? (
+        <p className="mt-3 text-xs leading-relaxed text-muted">
+          Some working sets use exercises without muscle-group catalog metadata. They are excluded from
+          these group totals rather than guessed. Add or edit the exercise catalog mapping to include them.
+        </p>
+      ) : null}
+
+      <details className="mt-4 rounded-lg border border-line px-3 py-2">
+        <summary className="cursor-pointer text-xs font-semibold">
+          Weekly exposure detail · {result.weeks.length} weeks
+        </summary>
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-[900px] text-left text-xs">
+            <caption className="sr-only">
+              Weekly muscle-group set-equivalents. Primary muscle sets count as one and secondary sets as one half.
+            </caption>
+            <thead>
+              <tr className="text-muted">
+                <th scope="col" className="sticky left-0 bg-surface py-2 pr-3">Muscle group</th>
+                {result.weeks.map((week) => (
+                  <th scope="col" key={week.weekStart} className="px-1 py-2 text-center">
+                    {week.weekStart.slice(5)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {result.groups.map((group) => (
+                <tr key={group.name} className="border-t border-line">
+                  <th scope="row" className="sticky left-0 bg-surface py-2 pr-3 text-left font-semibold">
+                    {group.name}
+                  </th>
+                  {result.weeks.map((week) => {
+                    const value = week.values[group.name] ?? 0;
+                    const opacity = value > 0 ? 0.12 + (value / maxWeekly) * 0.55 : 0;
+                    return (
+                      <td
+                        key={`${group.name}-${week.weekStart}`}
+                        className="px-1 py-2 text-center font-mono"
+                        style={opacity ? { backgroundColor: `rgba(36, 132, 103, ${opacity})` } : undefined}
+                        aria-label={`${group.name}, week of ${week.weekStart}: ${formatNumber(value, 1)} set-equivalents`}
+                      >
+                        {value ? formatNumber(value, 1) : "—"}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
     </section>
   );
 }

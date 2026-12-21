@@ -13,59 +13,67 @@
   --color-accent-soft: var(--accent-soft);
   --color-warn: var(--warn);
   --color-danger: var(--danger);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Code", Consolas, monospace;
+  --font-sans: var(--font-family-sans);
+  --font-mono: var(--font-family-mono);
+  --font-display: var(--font-family-display);
 }
 
 :root {
-  color-scheme: dark;
-  --bg: #0c100f;
-  --surface: #141a18;
-  --surface-2: #1b2321;
-  --line: #293431;
-  --line-strong: #3b4945;
-  --ink: #eef4ec;
-  --muted: #97a8a2;
-  --accent: #c9f56d;
-  --accent-ink: #16240a;
-  --accent-soft: rgba(201, 245, 109, 0.12);
-  --warn: #f2b45c;
-  --danger: #ff9585;
-  --shadow: 0 24px 60px -30px rgba(0, 0, 0, 0.8);
+  color-scheme: light;
+  --bg: #f3f5ef;
+  --surface: #ffffff;
+  --surface-2: #edf1e9;
+  --line: #dce4da;
+  --line-strong: #bbc9bc;
+  --ink: #17241d;
+  --muted: #64736a;
+  --accent: #52761c;
+  --accent-ink: #ffffff;
+  --accent-soft: #edf5dc;
+  --warn: #9a5c0d;
+  --danger: #b6382e;
+  --shadow: 0 24px 60px -38px rgba(24, 45, 33, 0.42);
+  --font-family-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-family-mono: ui-monospace, "SFMono-Regular", "Cascadia Code", Consolas, monospace;
+  --font-family-display: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
-@media (prefers-color-scheme: light) {
+@media (prefers-color-scheme: dark) {
   :root {
-    color-scheme: light;
-    --bg: #f5f6f0;
-    --surface: #ffffff;
-    --surface-2: #edf1e7;
-    --line: #d5dccf;
-    --line-strong: #b4c0ae;
-    --ink: #17211b;
-    --muted: #52625a;
-    --accent: #3f6b14;
-    --accent-ink: #ffffff;
-    --accent-soft: rgba(63, 107, 20, 0.1);
-    --warn: #8f5a10;
-    --danger: #b23a2a;
-    --shadow: 0 24px 50px -30px rgba(23, 33, 27, 0.35);
+    color-scheme: dark;
+    --bg: #0c1511;
+    --surface: #14221b;
+    --surface-2: #1b2b23;
+    --line: #2a3b31;
+    --line-strong: #405649;
+    --ink: #eff5ed;
+    --muted: #a1b0a5;
+    --accent: #c9ef62;
+    --accent-ink: #17220d;
+    --accent-soft: #29391d;
+    --warn: #f1ba6d;
+    --danger: #ff9588;
+    --shadow: 0 24px 60px -34px rgba(0, 0, 0, 0.68);
   }
 }
 
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
   }
 
   body {
     margin: 0;
     min-width: 280px;
-    background: var(--bg);
+    background:
+      radial-gradient(ellipse at 82% 0%, color-mix(in srgb, var(--accent-soft) 46%, transparent), transparent 34rem),
+      var(--bg);
     color: var(--ink);
-    font-family: var(--font-sans);
+    font-family: var(--font-family-sans);
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
 
   button,
@@ -77,7 +85,7 @@
 
   :focus-visible {
     outline: 2px solid var(--accent);
-    outline-offset: 2px;
+    outline-offset: 3px;
   }
 
   ::selection {
@@ -89,24 +97,24 @@
 @layer components {
   .field-label {
     display: grid;
-    gap: 0.35rem;
-    font-size: 0.82rem;
-    font-weight: 600;
+    gap: 0.45rem;
     color: var(--muted);
-    letter-spacing: 0.01em;
+    font-size: 0.8rem;
+    font-weight: 650;
+    letter-spacing: 0.005em;
   }
 
   .field-input {
     width: 100%;
     min-width: 0;
-    min-height: 44px;
-    border-radius: 0.6rem;
+    min-height: 46px;
     border: 1px solid var(--line);
-    background: var(--bg);
+    border-radius: 0.8rem;
+    background: var(--surface);
     color: var(--ink);
-    padding: 0.55rem 0.7rem;
-    font-size: 1rem;
-    transition: border-color 120ms ease, box-shadow 120ms ease;
+    padding: 0.62rem 0.78rem;
+    font-size: 0.95rem;
+    transition: border-color 140ms ease, box-shadow 140ms ease, background 140ms ease;
   }
 
   .field-input::placeholder {
@@ -120,7 +128,7 @@
   .field-input:focus {
     outline: none;
     border-color: var(--accent);
-    box-shadow: 0 0 0 3px var(--accent-soft);
+    box-shadow: 0 0 0 4px var(--accent-soft);
   }
 
   .field-input[aria-invalid="true"] {
@@ -128,18 +136,19 @@
   }
 
   .eyebrow {
-    font-family: var(--font-mono);
-    font-size: 0.7rem;
-    font-weight: 600;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
     color: var(--accent);
+    font-family: var(--font-family-mono);
+    font-size: 0.66rem;
+    font-weight: 750;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
   }
 
   .surface-card {
     border: 1px solid var(--line);
-    border-radius: 0.9rem;
+    border-radius: 1.15rem;
     background: var(--surface);
+    box-shadow: 0 12px 30px -26px rgba(20, 45, 29, 0.34);
   }
 
   .grid-noise {
@@ -148,12 +157,59 @@
       linear-gradient(to bottom, color-mix(in srgb, var(--line) 55%, transparent) 1px, transparent 1px);
     background-size: 44px 44px;
   }
+
+  .app-sidebar {
+    --bg: #12291f;
+    --surface: #17362a;
+    --surface-2: #214334;
+    --line: rgb(229 242 229 / 12%);
+    --line-strong: rgb(229 242 229 / 24%);
+    --ink: #f4f7ed;
+    --muted: #b1c2b5;
+    --accent: #d1f36b;
+    --accent-ink: #1a2a12;
+    --accent-soft: rgb(209 243 107 / 14%);
+    color: var(--ink);
+    background:
+      radial-gradient(ellipse at 6% 0%, rgb(91 145 79 / 23%), transparent 20rem),
+      linear-gradient(165deg, #17392c 0%, #11271e 100%);
+  }
+
+  .dark-feature-card {
+    --surface: #17362a;
+    --surface-2: #214334;
+    --line: rgb(229 242 229 / 16%);
+    --line-strong: rgb(229 242 229 / 26%);
+    --ink: #f4f7ed;
+    --muted: #b1c2b5;
+    --accent: #d1f36b;
+    --accent-ink: #1a2a12;
+    --accent-soft: rgb(209 243 107 / 14%);
+    color: var(--ink);
+    background:
+      radial-gradient(ellipse at 100% 0%, rgb(91 145 79 / 25%), transparent 19rem),
+      linear-gradient(155deg, #17362a, #12251b);
+    box-shadow: 0 28px 80px -38px rgb(11 31 21 / 65%);
+  }
+
+  .mobile-tabbar {
+    box-shadow: 0 18px 48px -18px rgb(19 39 28 / 30%);
+    backdrop-filter: blur(18px);
+  }
+
+  .page-title {
+    font-family: var(--font-family-display);
+    font-size: clamp(2rem, 3.2vw, 2.8rem);
+    font-weight: 820;
+    letter-spacing: -0.052em;
+    line-height: 1.06;
+  }
 }
 
 @keyframes fade-rise {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -162,7 +218,7 @@
 }
 
 .animate-fade-rise {
-  animation: fade-rise 260ms ease-out both;
+  animation: fade-rise 300ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 
 @keyframes sheet-in {

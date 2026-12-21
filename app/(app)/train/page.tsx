@@ -44,6 +44,11 @@ function RoutineCard({ routine, archived = false }: { routine: RoutineSummary; a
                 {routine.folder}
               </span>
             ) : null}
+            {routine.sourceIntegrationId ? (
+              <span className="rounded-full border border-accent/35 bg-accent-soft px-2 py-0.5 text-[0.68rem] font-semibold text-accent">
+                Hevy · read-only
+              </span>
+            ) : null}
           </div>
           {routine.description ? (
             <p className="mt-1.5 text-sm leading-relaxed text-muted">{routine.description}</p>
@@ -73,6 +78,29 @@ function RoutineCard({ routine, archived = false }: { routine: RoutineSummary; a
               Restore
             </Button>
           </form>
+        ) : routine.sourceIntegrationId ? (
+          <>
+            <form action={startWorkoutAction}>
+              <input type="hidden" name="routineId" value={routine.id} />
+              <Button type="submit" variant="primary" size="sm">
+                <Play aria-hidden="true" className="size-4" />
+                Start workout
+              </Button>
+            </form>
+            <Link
+              href={`/routines/${routine.id}`}
+              className={buttonVariants({ variant: "secondary", size: "sm" })}
+            >
+              View plan
+            </Link>
+            <form action={duplicateRoutineAction}>
+              <input type="hidden" name="routineId" value={routine.id} />
+              <Button type="submit" variant="secondary" size="sm">
+                <Copy aria-hidden="true" className="size-4" />
+                Make RepLab copy
+              </Button>
+            </form>
+          </>
         ) : (
           <>
             <form action={startWorkoutAction}>

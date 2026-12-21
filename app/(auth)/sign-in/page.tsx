@@ -16,16 +16,16 @@ export default async function SignInPage({
   const { next, deleted } = await searchParams;
 
   return (
-    <section className="surface-card p-6 shadow-[var(--shadow)] sm:p-8">
+    <section className="surface-card p-6 shadow-[var(--shadow)] sm:rounded-[1.5rem] sm:p-8">
       <div className="mb-6">
-        <p className="eyebrow mb-2">Welcome back</p>
-        <h1 className="text-2xl font-extrabold tracking-tight">Sign in to RepLab</h1>
-        <p className="mt-1.5 text-sm text-muted">Pick up your routines, logs and comparisons.</p>
+        <p className="eyebrow mb-2.5">Welcome back</p>
+        <h2 className="text-2xl font-extrabold tracking-[-0.035em]">Sign in to RepLab</h2>
+        <p className="mt-2 text-sm leading-relaxed text-muted">Pick up your routines, logs and comparisons.</p>
       </div>
       {deleted === "1" ? (
         <p
           role="status"
-          className="mb-5 rounded-lg border border-accent/35 bg-accent-soft px-3.5 py-3 text-sm leading-relaxed text-accent"
+          className="mb-5 rounded-xl border border-accent/35 bg-accent-soft px-3.5 py-3 text-sm leading-relaxed text-accent"
         >
           Your account and all associated data were permanently deleted. You can create a new
           account at any time.

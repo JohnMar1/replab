@@ -178,11 +178,21 @@ test("full training journey: routine, workout, offline draft recovery, analytics
   await page.getByRole("dialog").getByRole("button", { name: "Finish workout" }).click();
   await expect(page).toHaveURL(/\/workouts\/[^/]+\?finished=1$/);
 
+  // Weekly session goals are optional, user-set and reflected from completed logs.
+  await page.goto("/settings");
+  await page.getByLabel("Weekly session goal").selectOption("3");
+  await page.getByRole("button", { name: "Save preferences" }).click();
+  await expect(page.getByRole("status")).toContainText("Preferences saved.");
+  await page.goto("/today");
+  await expect(page.getByRole("heading", { name: "Weekly sessions" })).toBeVisible();
+  await expect(page.getByText("2 / 3")).toBeVisible();
+
   // Progress and the context explorer show real values plus honest small-sample caveats.
   await page.goto("/history");
   await page.getByRole("link", { name: "Progress", exact: true }).click();
   await expect(page).toHaveURL(/\/progress$/);
   await expect(page.getByRole("heading", { name: "Performance & context explorer" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Muscle-group set exposure" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Estimated 1RM trend" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Session-by-session values" })).toBeVisible();
   await expect(page.getByRole("table").first()).toContainText("Upper A");
@@ -511,4 +521,21 @@ test("signed-in tabs fit mobile 320px and tablet 768px viewports", async ({ page
       await expectNoHorizontalOverflow(page, `${route} @ ${viewport.width}px`);
     }
   }
+});
+
+test("multisource analytics dashboard uses the synthetic fixture and exposes caveats", async ({ page }) => {
+  const email = uniqueEmail("multisource");
+  await signUp(page, "Sample Analyst", email);
+  await page.goto("/local-analytics");
+  await expect(page.getByRole("heading", { name: "Multisource fitness analytics" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Import diagnostics" })).toBeVisible();
+  await expect(page.getByLabel("Exercise")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Training performance" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Performance relationship explorer" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Correlation heatmap" })).toBeVisible();
+  await expect(page.getByText(/Association is not causation/)).toBeVisible();
+  await page.getByRole("button", { name: /Mi Fitness steps/ }).click();
+  await expect(page.getByLabel(/Mi Fitness steps versus estimated one-rep maximum scatterplot/)).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expectNoHorizontalOverflow(page, "multisource analytics @ 320px");
 });

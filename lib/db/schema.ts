@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   doublePrecision,
   index,
   integer,
@@ -38,9 +39,15 @@ export const users = pgTable("users", {
   image: text("image"),
   timezone: text("timezone").default("UTC").notNull(),
   units: text("units").$type<Units>().default("kg").notNull(),
+  weeklySessionGoal: smallint("weekly_session_goal"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
-});
+}, (t) => [
+  check(
+    "users_weekly_session_goal_range",
+    sql`${t.weeklySessionGoal} is null or ${t.weeklySessionGoal} between 1 and 14`,
+  ),
+]);
 
 export const sessions = pgTable(
   "sessions",
@@ -95,6 +102,101 @@ export const verifications = pgTable(
 );
 
 /* -------------------------------------------------------------------------- */
+/* Hevy integration                                                           */
+/* -------------------------------------------------------------------------- */
+
+export const hevyConnections = pgTable(
+  "hevy_connections",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    authType: text("auth_type").$type<"api_key" | "oauth">().notNull(),
+    /** AES-256-GCM sealed JSON; never return this value from a route. */
+    encryptedCredentials: text("encrypted_credentials").notNull(),
+    hevyUserId: text("hevy_user_id"),
+    hevyUsername: text("hevy_username"),
+    status: text("status").$type<"connected" | "syncing" | "error">().default("connected").notNull(),
+    syncPhase: text("sync_phase")
+      .$type<
+        | "workouts"
+        | "workout_events"
+        | "exercise_templates"
+        | "routine_folders"
+        | "routines"
+        | "body_measurements"
+        | "complete"
+      >()
+      .default("workouts")
+      .notNull(),
+    syncPage: integer("sync_page").default(1).notNull(),
+    syncMode: text("sync_mode").$type<"initial" | "incremental" | null>(),
+    syncStartedAt: timestamp("sync_started_at", { withTimezone: true }),
+    syncLeaseUntil: timestamp("sync_lease_until", { withTimezone: true }),
+    syncCursorAt: timestamp("sync_cursor_at", { withTimezone: true }),
+    syncRequestedAt: timestamp("sync_requested_at", { withTimezone: true }),
+    retryAfterAt: timestamp("retry_after_at", { withTimezone: true }),
+    lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
+    lastSyncError: text("last_sync_error"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("hevy_connections_user_unique").on(t.userId),
+    uniqueIndex("hevy_connections_hevy_user_unique").on(t.hevyUserId),
+    index("hevy_connections_sync_idx").on(t.status, t.syncRequestedAt),
+  ],
+);
+
+export const hevyResources = pgTable(
+  "hevy_resources",
+  {
+    id: text("id").primaryKey(),
+    connectionId: text("connection_id")
+      .notNull()
+      .references(() => hevyConnections.id, { onDelete: "cascade" }),
+    resourceType: text("resource_type")
+      .$type<"workout" | "exercise_template" | "routine" | "routine_folder" | "body_measurement">()
+      .notNull(),
+    externalId: text("external_id").notNull(),
+    /** Local canonical id where a resource has been mapped into RepLab tables. */
+    localRecordId: text("local_record_id"),
+    sourceUpdatedAt: timestamp("source_updated_at", { withTimezone: true }),
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    importedAt: timestamp("imported_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("hevy_resources_external_unique").on(t.connectionId, t.resourceType, t.externalId),
+    index("hevy_resources_connection_type_idx").on(t.connectionId, t.resourceType),
+  ],
+);
+
+export const hevyBodyMeasurements = pgTable(
+  "hevy_body_measurements",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    connectionId: text("connection_id").references(() => hevyConnections.id, {
+      onDelete: "set null",
+    }),
+    externalId: text("external_id").notNull(),
+    date: text("date").notNull(),
+    measurements: jsonb("measurements").$type<Record<string, number | string | null>>().notNull(),
+    sourceUpdatedAt: timestamp("source_updated_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("hevy_body_measurements_external_unique").on(t.connectionId, t.externalId),
+    index("hevy_body_measurements_user_date_idx").on(t.userId, t.date),
+  ],
+);
+
+/* -------------------------------------------------------------------------- */
 /* Exercise catalog                                                           */
 /* -------------------------------------------------------------------------- */
 
@@ -114,11 +216,20 @@ export const exercises = pgTable(
     primaryMuscles: jsonb("primary_muscles").$type<string[]>().default([]).notNull(),
     secondaryMuscles: jsonb("secondary_muscles").$type<string[]>().default([]).notNull(),
     instructions: text("instructions"),
+    sourceIntegrationId: text("source_integration_id").references(() => hevyConnections.id, {
+      onDelete: "set null",
+    }),
+    sourceExternalId: text("source_external_id"),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index("exercises_owner_idx").on(t.ownerId)],
+  (t) => [
+    index("exercises_owner_idx").on(t.ownerId),
+    uniqueIndex("exercises_integration_external_unique")
+      .on(t.sourceIntegrationId, t.sourceExternalId)
+      .where(sql`${t.sourceIntegrationId} is not null and ${t.sourceExternalId} is not null`),
+  ],
 );
 
 /* -------------------------------------------------------------------------- */
@@ -138,8 +249,17 @@ export const routines = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
+    sourceIntegrationId: text("source_integration_id").references(() => hevyConnections.id, {
+      onDelete: "set null",
+    }),
+    sourceExternalId: text("source_external_id"),
   },
-  (t) => [index("routines_user_idx").on(t.userId, t.archivedAt)],
+  (t) => [
+    index("routines_user_idx").on(t.userId, t.archivedAt),
+    uniqueIndex("routines_integration_external_unique")
+      .on(t.sourceIntegrationId, t.sourceExternalId)
+      .where(sql`${t.sourceIntegrationId} is not null and ${t.sourceExternalId} is not null`),
+  ],
 );
 
 export const routineExercises = pgTable(
@@ -203,10 +323,18 @@ export const workouts = pgTable(
     lastMutationId: text("last_mutation_id"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
+    sourceIntegrationId: text("source_integration_id").references(() => hevyConnections.id, {
+      onDelete: "set null",
+    }),
+    sourceExternalId: text("source_external_id"),
+    sourceUpdatedAt: timestamp("source_updated_at", { withTimezone: true }),
   },
   (t) => [
     index("workouts_user_start_idx").on(t.userId, t.startAt),
     index("workouts_user_status_idx").on(t.userId, t.status),
+    uniqueIndex("workouts_integration_external_unique")
+      .on(t.sourceIntegrationId, t.sourceExternalId)
+      .where(sql`${t.sourceIntegrationId} is not null and ${t.sourceExternalId} is not null`),
     uniqueIndex("workouts_one_active_per_user")
       .on(t.userId)
       .where(sql`${t.status} = 'active'`),
@@ -385,3 +513,4 @@ export type RoutineRow = typeof routines.$inferSelect;
 export type WorkoutRow = typeof workouts.$inferSelect;
 export type CheckInRow = typeof checkIns.$inferSelect;
 export type ExperimentRow = typeof experiments.$inferSelect;
+export type HevyConnectionRow = typeof hevyConnections.$inferSelect;

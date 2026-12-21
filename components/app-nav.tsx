@@ -30,7 +30,7 @@ function isActive(pathname: string, href: string) {
 export function SidebarNav() {
   const pathname = usePathname();
   return (
-    <nav aria-label="Main navigation" className="grid gap-1">
+    <nav aria-label="Main navigation" className="grid gap-1.5">
       {primaryItems.map((item) => {
         const Icon = item.icon;
         const active = isActive(pathname, item.href);
@@ -40,11 +40,18 @@ export function SidebarNav() {
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
-              active ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface-2 hover:text-ink",
+              "group flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors",
+              active
+                ? "bg-accent-soft text-accent shadow-[inset_0_0_0_1px_var(--line)]"
+                : "text-muted hover:bg-surface-2 hover:text-ink",
             )}
           >
-            <Icon aria-hidden="true" className="size-[18px]" />
+            <span className={cn(
+              "grid size-8 shrink-0 place-items-center rounded-lg transition-colors",
+              active ? "bg-accent text-accent-ink" : "bg-white/5 text-current group-hover:bg-white/10",
+            )}>
+              <Icon aria-hidden="true" className="size-[17px]" />
+            </span>
             {item.label}
           </Link>
         );
@@ -62,11 +69,18 @@ export function SettingsNavLink() {
       href={settingsItem.href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
-        active ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface-2 hover:text-ink",
+        "flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors",
+        active
+          ? "bg-accent-soft text-accent shadow-[inset_0_0_0_1px_var(--line)]"
+          : "text-muted hover:bg-surface-2 hover:text-ink",
       )}
     >
-      <Icon aria-hidden="true" className="size-[18px]" />
+      <span className={cn(
+        "grid size-8 shrink-0 place-items-center rounded-lg",
+        active ? "bg-accent text-accent-ink" : "bg-white/5 text-current",
+      )}>
+        <Icon aria-hidden="true" className="size-[17px]" />
+      </span>
       Settings
     </Link>
   );
@@ -77,7 +91,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Main navigation"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 pb-[max(0.35rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur md:hidden"
+      className="mobile-tabbar fixed inset-x-3 bottom-[max(0.7rem,env(safe-area-inset-bottom))] z-30 rounded-2xl border border-line bg-surface/95 px-1.5 py-1.5 md:hidden"
     >
       <div className="mx-auto grid max-w-lg grid-cols-5">
         {primaryItems.map((item) => {
@@ -89,11 +103,11 @@ export function BottomNav() {
               href={item.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-[0.66rem] font-semibold transition-colors",
-                active ? "text-accent" : "text-muted hover:text-ink",
+                "flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-0.5 text-[0.61rem] font-bold transition-colors",
+                active ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface-2 hover:text-ink",
               )}
             >
-              <Icon aria-hidden="true" className="size-[19px]" />
+              <Icon aria-hidden="true" className="size-[18px]" />
               {item.label}
             </Link>
           );

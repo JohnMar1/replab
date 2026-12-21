@@ -61,6 +61,7 @@ export interface RoutineDetail {
   archivedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
+  sourceIntegrationId: string | null;
   exercises: RoutineExerciseDetail[];
 }
 
@@ -79,6 +80,7 @@ export interface RoutineSummary {
   folder: string | null;
   archivedAt: Date | null;
   updatedAt: Date;
+  sourceIntegrationId: string | null;
   exerciseCount: number;
   totalSets: number;
   exercises: RoutineSummaryExercise[];
@@ -179,7 +181,14 @@ export async function updateRoutine(
         folder: input.folder,
         updatedAt: new Date(),
       })
-      .where(and(eq(routines.id, routineId), eq(routines.userId, userId), isNull(routines.archivedAt)))
+      .where(
+        and(
+          eq(routines.id, routineId),
+          eq(routines.userId, userId),
+          isNull(routines.archivedAt),
+          isNull(routines.sourceIntegrationId),
+        ),
+      )
       .returning({ id: routines.id });
     if (updated.length === 0) return false;
 
@@ -242,6 +251,7 @@ export async function getRoutineDetail(
     archivedAt: routine.archivedAt,
     createdAt: routine.createdAt,
     updatedAt: routine.updatedAt,
+    sourceIntegrationId: routine.sourceIntegrationId,
     exercises: planRows.map(({ re, ex }) => ({
       id: re.id,
       routineId: re.routineId,
@@ -327,6 +337,7 @@ export async function listRoutines(
       folder: routine.folder,
       archivedAt: routine.archivedAt,
       updatedAt: routine.updatedAt,
+      sourceIntegrationId: routine.sourceIntegrationId,
       exerciseCount: list.length,
       totalSets: list.reduce((sum, item) => sum + item.sets, 0),
       exercises: list,
@@ -374,7 +385,13 @@ export async function setRoutineArchived(
   const updated = await db
     .update(routines)
     .set({ archivedAt: archived ? new Date() : null, updatedAt: new Date() })
-    .where(and(eq(routines.id, routineId), eq(routines.userId, userId)))
+    .where(
+      and(
+        eq(routines.id, routineId),
+        eq(routines.userId, userId),
+        isNull(routines.sourceIntegrationId),
+      ),
+    )
     .returning({ id: routines.id });
   return updated.length > 0;
 }

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { desc, eq } from "drizzle-orm";
 import {
   ArrowRight,
   BarChart3,
@@ -12,6 +13,7 @@ import { EmptyState } from "@/components/empty-state";
 import {
   ConsistencySection,
   DurationTrendSection,
+  MuscleExposureSection,
   RepeatLoadSection,
 } from "@/components/analytics-sections";
 import { InsightsPanel } from "@/components/insights-panel";
@@ -39,6 +41,7 @@ import {
   buildTrainingConsistency,
 } from "@/lib/analytics/insights";
 import { loadAnalyticsWorkouts } from "@/lib/analytics/repository";
+import { buildMuscleExposure } from "@/lib/analytics/muscle-exposure";
 import {
   PROGRESS_RANGE_OPTIONS,
   normalizeProgressRange,
@@ -49,6 +52,7 @@ import type { AnalyticsWorkout } from "@/lib/analytics/types";
 import { requireUser } from "@/lib/auth/session";
 import { mealStatusLabels } from "@/lib/context/labels";
 import { getDb } from "@/lib/db";
+import { hevyBodyMeasurements } from "@/lib/db/schema";
 import type { Units } from "@/lib/types";
 import { formatDate, formatDateTime, formatNumber, fromKg } from "@/lib/utils";
 import { formatSeconds, formatSetResult } from "@/lib/workouts/format";
@@ -80,6 +84,81 @@ function formatMinutes(minutes: number): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
+}
+
+function measurementNumber(
+  measurements: Record<string, number | string | null>,
+  key: string,
+): number | null {
+  const value = measurements[key];
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function HevyMeasurements({
+  rows,
+  units,
+  timezone,
+}: {
+  rows: Array<{ date: string; measurements: Record<string, number | string | null> }>;
+  units: Units;
+  timezone: string;
+}) {
+  if (rows.length === 0) return null;
+  return (
+    <section className="surface-card mt-5 p-4 md:p-5" aria-labelledby="hevy-measurements-heading">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="eyebrow">From Hevy · read-only</p>
+          <h2 id="hevy-measurements-heading" className="mt-1 text-lg font-bold tracking-tight">
+            Body measurements
+          </h2>
+          <p className="mt-1 text-xs text-muted">
+            Values are shown as supplied by Hevy; blank means not recorded. This is personal tracking
+            data, not a medical assessment.
+          </p>
+        </div>
+        <Link
+          href="/integrations"
+          className="text-sm font-semibold text-accent underline-offset-2 hover:underline"
+        >
+          Manage source
+        </Link>
+      </div>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full min-w-[560px] text-left text-sm">
+          <caption className="sr-only">Recent body measurements imported from Hevy</caption>
+          <thead>
+            <tr className="border-b border-line text-xs uppercase tracking-wider text-muted">
+              <th scope="col" className="px-2 py-2 font-semibold">Date</th>
+              <th scope="col" className="px-2 py-2 font-semibold">Weight</th>
+              <th scope="col" className="px-2 py-2 font-semibold">Body fat</th>
+              <th scope="col" className="px-2 py-2 font-semibold">Lean mass</th>
+              <th scope="col" className="px-2 py-2 font-semibold">Waist</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => {
+              const weight = measurementNumber(row.measurements, "weight_kg");
+              const fat = measurementNumber(row.measurements, "fat_percent");
+              const lean = measurementNumber(row.measurements, "lean_mass_kg");
+              const waist = measurementNumber(row.measurements, "waist");
+              return (
+                <tr key={row.date} className="border-b border-line/60">
+                  <th scope="row" className="whitespace-nowrap px-2 py-2.5 font-medium">
+                    {formatDate(`${row.date}T12:00:00.000Z`, timezone)}
+                  </th>
+                  <td className="px-2 py-2.5 font-mono">{weight === null ? "—" : formatLoad(weight, units)}</td>
+                  <td className="px-2 py-2.5 font-mono">{fat === null ? "—" : `${formatNumber(fat, 1)}%`}</td>
+                  <td className="px-2 py-2.5 font-mono">{lean === null ? "—" : formatLoad(lean, units)}</td>
+                  <td className="px-2 py-2.5 font-mono">{waist === null ? "—" : formatNumber(waist, 1)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
 }
 
 function factorDetail(row: ExplorerRow, factorId: FactorId): string {
@@ -315,7 +394,22 @@ export default async function ProgressPage({
   const units = user.units as Units;
   const db = getDb();
   const now = new Date();
-  const workouts = await loadAnalyticsWorkouts(db, user.id);
+  const [workouts, bodyMeasurementRows] = await Promise.all([
+    loadAnalyticsWorkouts(db, user.id),
+    db
+      .select({
+        date: hevyBodyMeasurements.date,
+        measurements: hevyBodyMeasurements.measurements,
+      })
+      .from(hevyBodyMeasurements)
+      .where(eq(hevyBodyMeasurements.userId, user.id))
+      .orderBy(desc(hevyBodyMeasurements.date))
+      .limit(12),
+  ]);
+  const bodyMeasurements = bodyMeasurementRows.map((row) => ({
+    date: row.date,
+    measurements: row.measurements,
+  }));
   const refs = listExerciseRefs(workouts);
 
   const requestedExercise = pick(query.exercise);
@@ -345,6 +439,7 @@ export default async function ProgressPage({
             </Link>
           }
         />
+        <HevyMeasurements rows={bodyMeasurements} units={units} timezone={timezone} />
       </div>
     );
   }
@@ -379,6 +474,10 @@ export default async function ProgressPage({
   const durationTrend = buildDurationTrend(workouts, { range, now });
   const consistency = buildTrainingConsistency(workouts, {
     timezone,
+    weeks: 12,
+    now,
+  });
+  const muscleExposure = buildMuscleExposure(workouts, timezone, {
     weeks: 12,
     now,
   });
@@ -422,9 +521,16 @@ export default async function ProgressPage({
         title="Performance & context explorer"
         description="Estimated 1RM trends, volume, session frequency, personal records and observational comparisons. Everything here is descriptive — associations in your own logs are not proof of cause and effect."
         actions={
-          <Link href="/demo" className={buttonVariants({ variant: "secondary", size: "sm" })}>
-            View synthetic demo
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            {process.env.REPLAB_LOCAL_ANALYTICS_ENABLED === "true" ? (
+              <Link href="/local-analytics" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+                Multisource analytics
+              </Link>
+            ) : null}
+            <Link href="/demo" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+              View synthetic demo
+            </Link>
+          </div>
         }
       />
 
@@ -699,6 +805,8 @@ export default async function ProgressPage({
         <ConsistencySection consistency={consistency} idPrefix="progress-consistency" />
       </div>
 
+      <MuscleExposureSection result={muscleExposure} />
+
       {/* Repeat-load rep performance for the selected exercise */}
       <div className="mt-5 min-w-0">
         <RepeatLoadSection
@@ -760,6 +868,7 @@ export default async function ProgressPage({
       </section>
 
       <PersonalRecordsSection workouts={workouts} units={units} />
+      <HevyMeasurements rows={bodyMeasurements} units={units} timezone={timezone} />
 
       <InsightsPanel
         insights={insights}

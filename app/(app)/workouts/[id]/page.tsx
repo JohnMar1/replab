@@ -243,7 +243,7 @@ export default async function WorkoutPage({
       ) : null}
 
       <PageHeader
-        eyebrow="Completed workout"
+        eyebrow={workout.sourceIntegrationId ? "Hevy · imported workout" : "Completed workout"}
         title={workout.title}
         description={`Started ${formatDateTime(workout.startAt, workout.timezone)}${
           workout.endAt ? ` · Finished ${formatDateTime(workout.endAt, workout.timezone)}` : ""
@@ -251,15 +251,23 @@ export default async function WorkoutPage({
         actions={
           <>
             <CheckInControl workoutId={workout.id} initialCheckIn={checkIn} />
-            <Link href={`/workouts/${workout.id}/edit`} className={buttonVariants({ variant: "secondary" })}>
-              Edit workout
-            </Link>
+            {!workout.sourceIntegrationId ? (
+              <Link href={`/workouts/${workout.id}/edit`} className={buttonVariants({ variant: "secondary" })}>
+                Edit workout
+              </Link>
+            ) : null}
             <Link href="/train" className={buttonVariants({ variant: "primary" })}>
               Back to routines <ArrowRight aria-hidden="true" className="size-4" />
             </Link>
           </>
         }
       />
+
+      {workout.sourceIntegrationId ? (
+        <p className="mb-5 rounded-xl border border-accent/35 bg-accent-soft px-4 py-3 text-sm text-accent">
+          The workout log is synced read-only from Hevy. RepLab check-ins and context are yours to add or edit here.
+        </p>
+      ) : null}
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="surface-card p-4">
@@ -318,7 +326,9 @@ export default async function WorkoutPage({
         <Link href="/history" className={buttonVariants({ variant: "ghost", size: "sm" })}>
           Back to history
         </Link>
-        <DeleteWorkoutButton workoutId={workout.id} title={workout.title} />
+        {!workout.sourceIntegrationId ? (
+          <DeleteWorkoutButton workoutId={workout.id} title={workout.title} />
+        ) : null}
       </div>
     </div>
   );

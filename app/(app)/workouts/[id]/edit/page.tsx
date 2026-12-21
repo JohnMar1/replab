@@ -23,7 +23,9 @@ export default async function EditWorkoutPage({
   const db = getDb();
   const workout = await getWorkoutDetail(db, user.id, id);
   if (!workout) notFound();
-  if (workout.status !== "completed") redirect(`/workouts/${workout.id}`);
+  if (workout.status !== "completed" || workout.sourceIntegrationId) {
+    redirect(`/workouts/${workout.id}`);
+  }
 
   const [accessible, checkIn, analyticsWorkouts] = await Promise.all([
     listAccessibleExercises(db, user.id),

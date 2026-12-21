@@ -99,6 +99,12 @@ export function createAuth(db: AppDb, options: CreateAuthOptions = {}) {
           defaultValue: "kg",
           input: false,
         },
+        weeklySessionGoal: {
+          type: "number",
+          required: false,
+          defaultValue: null,
+          input: false,
+        },
       },
     },
     plugins: options.nextCookies === false ? [] : [nextCookies()],

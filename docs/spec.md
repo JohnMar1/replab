@@ -1,12 +1,12 @@
 # RepLab | Product & Engineering Specification
 
-**Version:** 0.1 (draft)  
-**Date:** 2026-12-17  
-**Status:** proposed, not implemented
+**Version:** 0.2 (implementation direction)  
+**Date:** 2026-12-21  
+**Status:** evolving; Hevy connection and synchronization are the current top priority
 
 ## 1. Product definition
 
-RepLab is an independent, open-source, mobile-first strength training tracker and personal performance intelligence engine. Users plan routines, record workouts, capture the context of each session, and explore how performance varies under different conditions, without duplicating their logs elsewhere.
+RepLab is a mobile-first personal training analytics platform connected primarily to Hevy, while remaining a functional standalone strength-training tracker. Users can connect their own Hevy account to bring workout history into private performance analytics, add RepLab-owned context, and use standalone routines and workout logging whenever they want.
 
 **Pitch:** Track your training. Understand your performance.
 
@@ -18,9 +18,9 @@ Primary audience: regular strength-training lifters who want to understand their
 
 | Priority | Release | Capabilities |
 | --- | --- | --- |
-| P0 | Functional MVP | Account, exercise library, workout logger, routines, workout history, fast check-in, performance charts, context explorer, observational experiments, demo, export/deletion |
-| P1 | Polished release | Offline-first logging, weekly reports, data import, more comparisons, richer routine editor, notifications, accessible charts, performance testing |
-| P2 | Future | Wearable data integrations, programmable progression rules, optional requested AI explanations, approved external connector adapters |
+| P0 | Functional MVP | Hevy read-only connection and sync, account, exercise library, standalone workout logger, routines, history, fast check-in, performance analytics, experiments, demo, export/deletion |
+| P1 | Polished release | Offline-first logging, weekly reports, more comparisons, richer routine editor, accessible charts, performance testing |
+| P2 | Future | Wearable data integrations, programmable progression rules, optional requested AI explanations |
 
 No AI dependency in the MVP. Computations are deterministic and testable. AI should be useful and optional, not fundamental to recording workouts. No paid infrastructure dependency for local development.
 
@@ -34,6 +34,8 @@ No AI dependency in the MVP. Computations are deterministic and testable. AI sho
 4. Choose a starter routine, build your own, or start empty workout.
 5. Offer optional context fields and explain their purpose; obtain appropriate explicit consent for health-related data before collection.
 6. No historical data required to get started. Empty states guide users without fake scores.
+7. Offer a Hevy connection early so users can import their own complete workout history
+   instead of manually entering past sessions; standalone tracking remains available.
 
 ### Workout planning
 
@@ -81,6 +83,8 @@ No AI dependency in the MVP. Computations are deterministic and testable. AI sho
 - Progress: overview, exercise-specific charts, PRs and context explorer.
 - Experiments: create, track observations, compare results, archive.
 - Settings: profile, units, timezone, privacy/consent, export and account deletion.
+- Integrations: Hevy connection, sync progress, imported resource counts, last-sync/error
+  state, manual sync, disconnection and provider-data deletion.
 - Public landing/demo: no account required, entirely synthetic dataset.
 
 Mobile bottom navigation: Today, Train, History, Progress, Experiments, with Settings accessible from profile. Desktop sidebar. Dark and light themes, accessible charts and table alternatives. Active workout UI optimized for one-hand use and fast entry. Distinct original visual identity.
@@ -178,7 +182,9 @@ Synthetic example: Bench press as first vs fourth exercise, median estimated 1RM
 - PWA manifest and service worker. For MVP, persistent draft autosave plus recoverable network errors; full offline write queue and conflict handling P1.
 - Vitest unit/integration and Playwright E2E; ESLint, formatting, CI.
 - Docker Compose for self-hosting; public HTTPS demo, secrets outside Git.
-- Provider-agnostic import adapter interface (future); internal workouts are the primary data source.
+- Hevy is the primary external workout source; imported workout facts remain read-only,
+  are identified by provider IDs, and never overwrite RepLab-owned context. Standalone
+  workouts remain fully supported.
 - License: proposed MIT, confirm before publishing.
 
 Module layout:
@@ -241,6 +247,11 @@ Authentication/ownership for every private route; CSRF protections, private cach
 - Public demo contains fictitious records only and does not expose production user data.
 - Support export (versioned JSON/CSV) and independent check-in deletion, account deletion, and clear backup/retention policy.
 - Keep secrets out of repos, browser bundles and telemetry. Test isolation, session handling and deletion.
+- Store Hevy credentials encrypted server-side. Personal API keys are limited to the
+  account that generated them. OAuth read scopes and webhook HMAC verification are
+  required; OAuth workout mirroring remains disabled until Hevy approval is recorded.
+- Hevy remains the source of truth for imported workout facts. RepLab owns context,
+  experiments and analytics; sync must preserve locally recorded context.
 - Confirm hosting region, processors, legal requirements and precise retention before onboarding real users.
 
 ## 12. Acceptance tests
@@ -255,6 +266,10 @@ Authentication/ownership for every private route; CSRF protections, private cach
 - [ ] Demo without credentials, synthetic data only.
 - [ ] Mobile check-in, keyboard navigation, loading/empty/error states, readable charts.
 - [ ] Export/deletion tested; no secrets or sensitive data in Git/logs.
+- [ ] Hevy authentication, complete paginated sync, incremental update/delete handling,
+  source ownership, context preservation, disconnection and imported-data deletion tested.
+- [ ] OAuth mirroring remains approval-gated and API-key use is limited to the owner's
+  own Hevy account.
 - [ ] Public repo contains license, demo, setup, testing and deployment docs.
 
 ## 13. Implementation roadmap
@@ -280,3 +295,21 @@ Estimated development effort: 40-60 active hours for MVP, subject to scope and i
 - Priority after MVP: offline-first, wearable integration, progression or deeper experiments.
 
 This document is a proposed specification, not an implemented product. The tech stack, name, thresholds and time estimates are initial decisions for validation.
+
+## 15. Implemented multisource analytics addendum (2026-12-20)
+
+The local-only multisource analytics workspace is implemented at
+`/local-analytics`; its importer, joining rules, statistical methods and local
+setup are documented in [`multisource-analytics.md`](./multisource-analytics.md).
+This adds a private, file-backed analytics path without changing the existing
+RepLab JSON/CSV account importer or putting external health measurements in the
+database. The acceptance evidence uses a synthetic fixture; the real private
+dataset is checked locally and remains ignored by Git.
+
+Implemented coverage includes timezone-aware daily joining, wake-date sleep
+attribution, distinct step-source handling, Epley and actual-single metrics,
+warm-up exclusion, missingness, descriptive comparisons and a caveated
+correlation explorer with Pearson, Spearman, linear time adjustment, lags,
+windows, intervals and scatterplots. It does not imply medical advice or
+causation. Other future-facing items in this draft specification remain
+unimplemented unless separately marked in the roadmap.

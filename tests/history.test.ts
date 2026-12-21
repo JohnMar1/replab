@@ -331,6 +331,8 @@ describe("history, editing and deleting completed workouts", () => {
     });
     expect(aliceCompleted[0].exercises).toHaveLength(2);
     expect(aliceCompleted[0].exercises[0].sets).toHaveLength(2);
+    expect(aliceCompleted[0].exercises[0].primaryMuscles).toEqual(["Chest"]);
+    expect(aliceCompleted[0].exercises[0].secondaryMuscles).toContain("Triceps");
 
     const withAbandoned = await loadAnalyticsWorkouts(handle.db, alice.id, { includeAbandoned: true });
     expect(withAbandoned.map((workout) => workout.status).sort()).toEqual(["abandoned", "completed"]);

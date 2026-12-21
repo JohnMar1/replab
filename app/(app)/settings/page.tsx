@@ -89,9 +89,29 @@ export default async function SettingsPage({
       ) : null}
 
       <SettingsForm
-        user={{ name: user.name, email: user.email, units: user.units, timezone: user.timezone }}
+        user={{
+          name: user.name,
+          email: user.email,
+          units: user.units,
+          timezone: user.timezone,
+          weeklySessionGoal: user.weeklySessionGoal,
+        }}
         timezones={timezones}
       />
+
+      <section className="surface-card flex flex-wrap items-center justify-between gap-3 p-5 md:px-6">
+        <div>
+          <p className="eyebrow">Read-only data source</p>
+          <h2 className="mt-1 text-lg font-bold">Hevy integration</h2>
+          <p className="mt-1 max-w-2xl text-sm text-muted">
+            Connect your own Hevy account, review sync status, or remove imported data without
+            deleting RepLab-owned check-ins and context.
+          </p>
+        </div>
+        <Link href="/integrations" className={buttonVariants({ variant: "secondary" })}>
+          Manage integrations
+        </Link>
+      </section>
 
       <section aria-labelledby="privacy-consent-heading" className="surface-card p-5 md:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">

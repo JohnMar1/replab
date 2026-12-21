@@ -1,5 +1,9 @@
 # RepLab Import & Portable Formats
 
+For private multisource health/training exports stored locally, see
+[`multisource-analytics.md`](./multisource-analytics.md). That local viewer is
+separate from the account-scoped backup importer documented here.
+
 RepLab can export every user-owned record as a versioned JSON bundle or as
 spreadsheet-friendly CSV files, and can import the JSON bundle or a generic
 tracker CSV back into any account. Imports are account-scoped, previewed before
@@ -27,6 +31,7 @@ file named `replab-export-YYYY-MM-DD.json`. It is JSON with this envelope:
     "email": "alex@example.com",
     "timezone": "Europe/Prague",
     "units": "kg",
+    "weeklySessionGoal": null,
     "createdAt": "...",
     "updatedAt": "..."
   },
@@ -74,6 +79,9 @@ by the signed-in account.
   sections rather than silently discarded. Imported workouts remain available
   for new experiments. Importing any check-in records optional-context consent
   for the target account, matching the normal check-in flow.
+- The `user` section includes profile preferences, including the optional
+  `weeklySessionGoal`. JSON imports do not overwrite the destination account's
+  profile settings; review or set the target separately in Settings.
 
 Dates are ISO 8601 timestamps with an offset or `Z`; timestamps are stored in
 UTC. Export objects may contain additional fields in future revisions; the

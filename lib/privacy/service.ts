@@ -343,6 +343,7 @@ export async function loadExportBundle(
     email: userRow.email,
     timezone: userRow.timezone,
     units: userRow.units,
+    weeklySessionGoal: userRow.weeklySessionGoal,
     createdAt: userRow.createdAt.toISOString(),
     updatedAt: userRow.updatedAt.toISOString(),
   };

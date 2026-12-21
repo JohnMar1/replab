@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import type { AppDb } from "../db";
-import { checkIns, workoutExercises, workoutSets, workouts } from "../db/schema";
+import { checkIns, exercises, workoutExercises, workoutSets, workouts } from "../db/schema";
 import type { CheckInFields } from "../types";
 import type { AnalyticsExercise, AnalyticsSet, AnalyticsWorkout } from "./types";
 
@@ -31,6 +31,24 @@ export async function loadAnalyticsWorkouts(
     .from(workoutExercises)
     .where(inArray(workoutExercises.workoutId, workoutIds))
     .orderBy(asc(workoutExercises.loggedPosition));
+  const catalogIds = [
+    ...new Set(
+      exerciseRows
+        .map((row) => row.exerciseId)
+        .filter((id): id is string => id !== null),
+    ),
+  ];
+  const catalogRows = catalogIds.length
+    ? await db
+        .select({
+          id: exercises.id,
+          primaryMuscles: exercises.primaryMuscles,
+          secondaryMuscles: exercises.secondaryMuscles,
+        })
+        .from(exercises)
+        .where(inArray(exercises.id, catalogIds))
+    : [];
+  const catalogById = new Map(catalogRows.map((row) => [row.id, row]));
   const exerciseIds = exerciseRows.map((row) => row.id);
   const setRows = exerciseIds.length
     ? await db
@@ -71,6 +89,8 @@ export async function loadAnalyticsWorkouts(
       exerciseId: exercise.exerciseId,
       loggedPosition: exercise.loggedPosition,
       snapshot: exercise.snapshot,
+      primaryMuscles: catalogById.get(exercise.exerciseId ?? "")?.primaryMuscles ?? [],
+      secondaryMuscles: catalogById.get(exercise.exerciseId ?? "")?.secondaryMuscles ?? [],
       restSeconds: exercise.restSeconds,
       notes: exercise.notes,
       sets: setsByExercise.get(exercise.id) ?? [],

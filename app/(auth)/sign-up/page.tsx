@@ -11,11 +11,11 @@ export default async function SignUpPage() {
   if (user) redirect("/today");
 
   return (
-    <section className="surface-card p-6 shadow-[var(--shadow)] sm:p-8">
+    <section className="surface-card p-6 shadow-[var(--shadow)] sm:rounded-[1.5rem] sm:p-8">
       <div className="mb-6">
-        <p className="eyebrow mb-2">Start tracking</p>
-        <h1 className="text-2xl font-extrabold tracking-tight">Create your account</h1>
-        <p className="mt-1.5 text-sm text-muted">
+        <p className="eyebrow mb-2.5">Start tracking</p>
+        <h2 className="text-2xl font-extrabold tracking-[-0.035em]">Create your account</h2>
+        <p className="mt-2 text-sm leading-relaxed text-muted">
           Log workouts immediately. Context tracking is optional and yours to control.
         </p>
       </div>

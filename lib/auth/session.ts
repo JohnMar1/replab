@@ -9,6 +9,7 @@ export interface SessionUser {
   email: string;
   timezone: string;
   units: Units;
+  weeklySessionGoal: number | null;
 }
 
 function toSessionUser(user: Record<string, unknown>): SessionUser {
@@ -18,6 +19,13 @@ function toSessionUser(user: Record<string, unknown>): SessionUser {
     email: String(user.email ?? ""),
     timezone: typeof user.timezone === "string" && user.timezone ? user.timezone : "UTC",
     units: user.units === "lb" ? "lb" : "kg",
+    weeklySessionGoal:
+      typeof user.weeklySessionGoal === "number" &&
+      Number.isInteger(user.weeklySessionGoal) &&
+      user.weeklySessionGoal >= 1 &&
+      user.weeklySessionGoal <= 14
+        ? user.weeklySessionGoal
+        : null,
   };
 }
 

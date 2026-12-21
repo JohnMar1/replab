@@ -58,6 +58,29 @@ describe("database schema and authentication", () => {
     expect(session.user.name).toBe("Alex Lifter");
     expect(session.user.timezone).toBe("UTC");
     expect(session.user.units).toBe("kg");
+    expect(session.user.weeklySessionGoal).toBeNull();
+  });
+
+  it("enforces the optional weekly session goal range in the database", async () => {
+    const cookie = await signUp("goal@example.com", "Goal Lifter");
+    const sessionResponse = await auth.handler(
+      new Request(`${BASE_URL}/api/auth/get-session`, { headers: { cookie } }),
+    );
+    const session = await sessionResponse.json();
+    const userId = session.user.id as string;
+    await handle.db
+      .update(users)
+      .set({ weeklySessionGoal: 14 })
+      .where(eq(users.id, userId));
+
+    await expect(
+      handle.db.update(users).set({ weeklySessionGoal: 15 }).where(eq(users.id, userId)),
+    ).rejects.toThrow();
+    const [saved] = await handle.db
+      .select({ weeklySessionGoal: users.weeklySessionGoal })
+      .from(users)
+      .where(eq(users.id, userId));
+    expect(saved.weeklySessionGoal).toBe(14);
   });
 
   it("rejects duplicate accounts and invalid credentials", async () => {

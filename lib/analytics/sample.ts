@@ -1,6 +1,9 @@
 import { syntheticWorkouts } from "../../fixtures/workouts.js";
+import { builtInExercises } from "../exercises/builtin";
 import type { ExerciseSnapshot } from "../types";
 import type { AnalyticsWorkout } from "./types";
+
+const exerciseById = new Map(builtInExercises.map((exercise) => [exercise.id, exercise]));
 
 interface FixtureSet {
   id: string;
@@ -63,6 +66,8 @@ export function loadSampleWorkouts(): AnalyticsWorkout[] {
       exerciseId: exercise.exerciseId,
       loggedPosition: 0,
       snapshot: exercise.snapshot,
+      primaryMuscles: exerciseById.get(exercise.exerciseId)?.primaryMuscles ?? [],
+      secondaryMuscles: exerciseById.get(exercise.exerciseId)?.secondaryMuscles ?? [],
       sets: exercise.sets.map((set, setIndex) => ({
         id: set.id,
         setIndex,

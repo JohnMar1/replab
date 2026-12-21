@@ -26,6 +26,9 @@ export interface AnalyticsExercise {
   /** Zero-based position in the recorded workout log. */
   loggedPosition: number;
   snapshot: ExerciseSnapshot;
+  /** Catalog metadata; absent/empty groups are treated as unmapped, not guessed. */
+  primaryMuscles?: string[];
+  secondaryMuscles?: string[];
   restSeconds?: number | null;
   notes?: string | null;
   sets: AnalyticsSet[];

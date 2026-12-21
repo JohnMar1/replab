@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "period": {
+    "start": "2026-03-01",
+    "end": "2026-03-08",
+    "inclusive": true,
+    "timezone": "Europe/Prague"
+  },
+  "sources": ["Synthetic Hevy", "Synthetic Mi Fitness", "Synthetic nutrition"],
+  "methodology": {
+    "sleep": "Synthetic overnight sessions assigned to wake dates.",
+    "steps": "Synthetic Mi Fitness daily totals."
+  },
+  "days": [
+    { "date": "2026-03-01", "nutrition": { "energy_kcal": 2200, "protein_g": 120, "carbs_g": 240, "fat_g": 70, "food_entries": [] }, "steps": { "mi_fitness": 6800, "phone_separate": null }, "workouts": [], "weight_kg": 75.4 },
+    { "date": "2026-03-02", "sleep": { "sessions": [{ "id": 1, "start": "2026-03-01T23:15:00+01:00", "end": "2026-03-02T07:00:00+01:00", "duration_minutes": 465, "asleep_minutes": 440, "stage_minutes": { "light": 220, "deep": 100, "rem": 120 }, "stages": [] }] }, "nutrition": { "energy_kcal": 2300, "protein_g": 125, "carbs_g": 250, "fat_g": 72, "food_entries": [] }, "steps": { "mi_fitness": 7200, "phone_separate": null }, "workouts": [], "weight_kg": null },
+    { "date": "2026-03-03", "sleep": { "sessions": [{ "id": 2, "start": "2026-03-02T23:00:00+01:00", "end": "2026-03-03T06:45:00+01:00", "duration_minutes": 465, "asleep_minutes": 430, "stage_minutes": { "light": 210, "deep": 110, "rem": 110 }, "stages": [] }] }, "nutrition": { "energy_kcal": 2400, "protein_g": 130, "carbs_g": 260, "fat_g": 75, "food_entries": [] }, "steps": { "mi_fitness": 7600, "phone_separate": 900 }, "workouts": [{ "title": "Synthetic Upper", "start": "2026-03-03T17:00:00+01:00", "end": "2026-03-03T18:00:00+01:00", "duration_minutes": 60, "sets": [{ "exercise_title": "Synthetic Bench Press", "set_index": 0, "set_type": "warmup", "weight_kg": 40, "reps": 8 }, { "exercise_title": "Synthetic Bench Press", "set_index": 1, "set_type": "normal", "weight_kg": 60, "reps": 8 }, { "exercise_title": "Synthetic Bench Press", "set_index": 2, "set_type": "normal", "weight_kg": 62.5, "reps": 7 }] }], "weight_kg": 75.2 },
+    { "date": "2026-03-04", "sleep": { "sessions": [{ "id": 3, "start": "2026-03-03T22:50:00+01:00", "end": "2026-03-04T06:40:00+01:00", "duration_minutes": 470, "asleep_minutes": 445, "stage_minutes": { "light": 225, "deep": 105, "rem": 115 }, "stages": [] }] }, "nutrition": { "energy_kcal": null, "protein_g": null, "food_entries": [] }, "steps": { "mi_fitness": null, "phone_separate": 1200 }, "workouts": [], "weight_kg": null },
+    { "date": "2026-03-05", "sleep": { "sessions": [{ "id": 4, "start": "2026-03-04T23:10:00+01:00", "end": "2026-03-05T07:05:00+01:00", "duration_minutes": 475, "asleep_minutes": 450, "stage_minutes": { "light": 230, "deep": 100, "rem": 120 }, "stages": [] }] }, "nutrition": { "energy_kcal": 2350, "protein_g": 128, "carbs_g": 255, "fat_g": 73, "food_entries": [] }, "steps": { "mi_fitness": 8100, "phone_separate": null }, "workouts": [{ "title": "Synthetic Lower", "start": "2026-03-05T16:30:00+01:00", "end": "2026-03-05T17:35:00+01:00", "duration_minutes": 65, "sets": [{ "exercise_title": "Synthetic Bench Press", "set_index": 0, "set_type": "normal", "weight_kg": 65, "reps": 6 }] }], "weight_kg": 75.1 },
+    { "date": "2026-03-06", "sleep": null, "nutrition": { "energy_kcal": 2150, "protein_g": 115, "carbs_g": 230, "fat_g": 68, "food_entries": [] }, "steps": { "mi_fitness": 5900, "phone_separate": null }, "workouts": [], "weight_kg": null },
+    { "date": "2026-03-07", "sleep": null, "nutrition": { "energy_kcal": 2250, "protein_g": 122, "carbs_g": 245, "fat_g": 71, "food_entries": [] }, "steps": { "mi_fitness": 6300, "phone_separate": null }, "workouts": [], "weight_kg": null },
+    { "date": "2026-03-08", "sleep": null, "nutrition": null, "steps": null, "workouts": [], "weight_kg": null }
+  ]
+}

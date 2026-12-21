@@ -1,6 +1,6 @@
 # RepLab Implementation Roadmap
 
-**Status date:** 2026-12-19  
+**Status date:** 2026-12-21  
 **Source of truth:** [`docs/spec.md`](./spec.md) (v0.1 draft)
 
 This document records the audit of the existing proof of concept, the architectural
@@ -380,3 +380,74 @@ feel like one coherent, original tool.
   extension and navigation at 320px, in addition to the pre-existing offline-retry and
   finish-confirmation checks. Verified with the full unit suite, lint, typecheck,
   production build and Playwright suite.
+
+### M11 — Training exposure and user-owned goal foundation (complete)
+
+- Added catalog-based primary/secondary muscle-group exposure for completed normal
+  working sets over the last 12 weeks in Progress. Unmapped exercises are visible
+  separately; the heuristic is documented as tracking, not a physiological dose.
+- Added an optional account-level weekly session target, grouped by the user's current
+  timezone and counted from completed sessions only. Targets are validated in the action
+  and database, included in JSON export, and never modify a routine or prescribe frequency.
+- Acceptance: synthetic unit coverage for weighting, exclusions, timezone boundaries and
+  goal attainment; database constraint and account-export tests; authenticated browser
+  flow for setting a target; all existing unit, lint, typecheck, build and E2E checks pass.
+- **Status:** complete. Private local multisource data remains local-only and is not used by
+  tests or this goal feature.
+
+### M12 — Source-aware health data foundation (deferred behind Hevy)
+
+- Add owner-scoped, provider-aware daily health records for wearable sleep/activity/bodyweight
+  and nutrition summaries. Preserve provenance, source timezone, coverage and unknown values;
+  never combine conflicting providers or interpret an absent field as zero.
+- Ship an explicit, separate consent flow for external health records, validated preview and
+  idempotent commit imports, source-aware summaries, and export/deletion coverage before any
+  adaptive feature consumes these records.
+- Keep any real local export outside Git, fixtures, CI, logs and screenshots. Automated tests
+  use only synthetic health fixtures. Provider credentials and raw payload retention require a
+  separate security review before OAuth/API connectors are enabled.
+
+### M14 — Hevy connection and read-only synchronization (current priority)
+
+- Implement server-side personal API-key auth and Hevy OAuth authorization-code
+  connection with one-time state validation, refresh-token rotation, encrypted
+  credentials and least-privilege read-only scopes.
+- Import complete paginated workout history, exercise templates, routines, routine
+  folders and body measurements with stable Hevy IDs, resumable idempotent progress,
+  update/delete-event handling, redacted errors, manual sync and protected scheduled
+  sync. Use Hevy webhooks as a prompt to sync, verify HMAC over raw bytes and respond
+  without doing a long import in the delivery window.
+- Mark imported workout/routine facts read-only in RepLab; preserve RepLab check-ins,
+  experiments and context when imported facts update. Standalone logging remains
+  available. Add source-aware counts, status, timestamps and connection management to
+  the Integrations screen and offer the connection during onboarding/dashboard.
+- **Policy gate:** Hevy's current developer terms require approval for OAuth workout
+  import/continuous mirroring into another tracker. OAuth must remain explicitly
+  disabled until approval and server-side app configuration are supplied. Personal
+  API keys may access only the Hevy account that generated the key. Never treat
+  approval as granted based on code or automated tests.
+- **Acceptance:** synthetic fixture tests cover auth/client/pagination/import
+  idempotency, updates/deletions, token rotation, ownership isolation, redaction,
+  webhook signature verification, connection deletion and context preservation.
+  Browser QA covers connection, sync progress, error/retry and disconnect states.
+  No Hevy writes are made; lint, typecheck, unit, build and E2E pass.
+- **Status:** in progress. Official docs checked 2026-12-21; real credentials,
+  Hevy approval and a live external-account test are intentionally absent.
+
+### M15 — Full application responsive and accessibility audit (paused)
+
+- Resume `docs/ui-overhaul.md` after the Hevy connection journey is implemented.
+- Capture and inspect actual light/dark screenshots at 360, 390, 430, 768, 1024,
+  1440 and 1920px. Cover public, demo, signed-in, workout, check-in, sync and
+  experiment flows; fix and recapture defects.
+- Keep synthetic-only browser fixtures, preserve uncommitted work, and create scoped
+  verified milestone commits.
+
+### M13 — Transparent adaptive coaching (planned after M12)
+
+- Start with deterministic, opt-in suggestions grounded in a user's own logged workouts,
+  chosen goals and available source-aware context. Show evidence, missingness and limits;
+  suggestions must be dismissible and must not silently alter workouts.
+- Do not infer medical readiness or prescribe sleep, nutrition, supplements, caffeine or
+  unsafe exercise exposure. Optional AI explanations, if later added, remain a separate
+  requested feature and are not required for logging or analytics.

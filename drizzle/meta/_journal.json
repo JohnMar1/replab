@@ -29,6 +29,34 @@
       "when": 1797534032653,
       "tag": "0003_workout_set_targets",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797803069935,
+      "tag": "0004_weekly_session_goal",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797808228218,
+      "tag": "0005_hevy_integration",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797808862232,
+      "tag": "0006_hevy_sync_lease",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797811335717,
+      "tag": "0007_broad_boomer",
+      "breakpoints": true
     }
   ]
 }

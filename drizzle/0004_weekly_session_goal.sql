@@ -1,0 +1,2 @@
+ALTER TABLE "users" ADD COLUMN "weekly_session_goal" smallint;--> statement-breakpoint
+ALTER TABLE "users" ADD CONSTRAINT "users_weekly_session_goal_range" CHECK ("users"."weekly_session_goal" is null or "users"."weekly_session_goal" between 1 and 14);

@@ -8,6 +8,8 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { buildInsights } from "@/lib/analytics/insights";
 import { loadAnalyticsWorkouts } from "@/lib/analytics/repository";
+import { getHevyConnectionSummary } from "@/lib/integrations/hevy/sync";
+import { buildWeeklySessionGoalProgress } from "@/lib/goals/weekly-session";
 import { requireUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
 import { workouts } from "@/lib/db/schema";
@@ -19,8 +21,9 @@ export const dynamic = "force-dynamic";
 export default async function TodayPage() {
   const user = await requireUser();
   const db = getDb();
+  const now = new Date();
 
-  const [[active], [latest], [totals]] = await Promise.all([
+  const [[active], [latest], [totals], hevyConnection] = await Promise.all([
     db
       .select()
       .from(workouts)
@@ -36,6 +39,7 @@ export default async function TodayPage() {
       .select({ total: count() })
       .from(workouts)
       .where(and(eq(workouts.userId, user.id), eq(workouts.status, "completed"))),
+    getHevyConnectionSummary(db, user.id),
   ]);
 
   const today = new Intl.DateTimeFormat("en", {
@@ -49,9 +53,15 @@ export default async function TodayPage() {
   const analyticsWorkouts = await loadAnalyticsWorkouts(db, user.id);
   const insights = buildInsights(analyticsWorkouts, {
     timezone: user.timezone || "UTC",
-    now: new Date(),
+    now,
     weeks: 12,
   });
+  const weeklyGoal = buildWeeklySessionGoalProgress(
+    analyticsWorkouts,
+    user.timezone || "UTC",
+    user.weeklySessionGoal,
+    now,
+  );
 
   return (
     <div className="animate-fade-rise">
@@ -98,7 +108,7 @@ export default async function TodayPage() {
         </div>
       </section>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-3">
+      <div className="mt-4 grid gap-4 lg:grid-cols-2 xl:grid-cols-4">
         <section className="surface-card p-5">
           <p className="eyebrow">Sessions completed</p>
           <p className="mt-2 font-mono text-4xl font-bold tracking-tight">{completedCount}</p>
@@ -143,7 +153,74 @@ export default async function TodayPage() {
             Open progress <ArrowRight aria-hidden="true" className="size-3.5" />
           </Link>
         </section>
+
+        <section className="surface-card p-5" aria-labelledby="weekly-goal-heading">
+          <p className="eyebrow">Optional personal target</p>
+          <h2 id="weekly-goal-heading" className="mt-2 text-lg font-bold tracking-tight">
+            {weeklyGoal ? "Weekly sessions" : "Set a weekly goal"}
+          </h2>
+          {weeklyGoal ? (
+            <>
+              <p className="mt-1 font-mono text-2xl font-bold tracking-tight">
+                {weeklyGoal.completedSessions}
+                <span className="text-muted"> / {weeklyGoal.target}</span>
+              </p>
+              <div
+                className="mt-2 h-2 overflow-hidden rounded-full bg-surface-2"
+                role="progressbar"
+                aria-label="Weekly session goal progress"
+                aria-valuemin={0}
+                aria-valuemax={weeklyGoal.target}
+                aria-valuenow={Math.min(weeklyGoal.completedSessions, weeklyGoal.target)}
+              >
+                <div
+                  className="h-full rounded-full bg-accent"
+                  style={{ width: `${weeklyGoal.progressPercent}%` }}
+                />
+              </div>
+              <p className="mt-2 text-xs leading-relaxed text-muted">
+                {weeklyGoal.achieved
+                  ? `Your target is met for the week of ${weeklyGoal.weekStart}.`
+                  : `${weeklyGoal.remainingSessions} more session${weeklyGoal.remainingSessions === 1 ? "" : "s"} to reach your target this week.`}
+              </p>
+            </>
+          ) : (
+            <p className="mt-1 text-sm leading-relaxed text-muted">
+              Track a target you choose. This is not a training recommendation.
+            </p>
+          )}
+          <Link
+            href="/settings"
+            className="mt-3 inline-flex min-h-6 items-center gap-1.5 text-sm font-semibold text-accent underline-offset-4 hover:underline"
+          >
+            {weeklyGoal ? "Adjust goal" : "Choose a goal"} <ArrowRight aria-hidden="true" className="size-3.5" />
+          </Link>
+        </section>
       </div>
+
+      <section className="surface-card mt-4 flex flex-wrap items-center justify-between gap-3 p-4 md:px-5">
+        <div>
+          <p className="eyebrow">Workout data source</p>
+          <h2 className="mt-1 font-bold">
+            {hevyConnection
+              ? hevyConnection.status === "syncing"
+                ? "Hevy history is syncing"
+                : hevyConnection.username
+                  ? `Connected to Hevy · @${hevyConnection.username}`
+                  : "Connected to Hevy"
+              : "Bring your Hevy workout history"}
+          </h2>
+          <p className="mt-1 text-sm text-muted">
+            {hevyConnection
+              ? `${hevyConnection.counts.workout} imported workouts · source logs stay read-only`
+              : "Import your own history for RepLab analytics; standalone tracking remains available."}
+          </p>
+        </div>
+        <Link href="/integrations" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+          {hevyConnection ? "Manage connection" : "Connect Hevy"}
+          <ArrowRight aria-hidden="true" className="size-4" />
+        </Link>
+      </section>
 
       <InsightsPanel
         insights={insights}

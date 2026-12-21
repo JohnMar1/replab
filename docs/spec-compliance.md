@@ -2,8 +2,10 @@
 
 **Spec:** [`docs/spec.md`](./spec.md) v0.1 (draft)  
 **Audit date:** 2026-12-20  
-**Verification:** `npm run lint`, `npm run typecheck`, `npm test` (105 tests in 14 files),
-`npx playwright test` (5 Playwright tests against a production build), `npm run build`.
+**Verification:** `npm run lint`, `npm run typecheck`, `npm test` (135 tests in 16 files),
+`npm run test:e2e` (6 Playwright tests against a production build), `npx drizzle-kit check`.
+See [`docs/reliability-audit.md`](./reliability-audit.md) for the latest deep-debug pass
+and its dependency-audit caveat.
 
 This document checks the implementation against the specification section by section.
 Statuses are deliberately conservative: **Implemented** means the behavior exists with
@@ -23,7 +25,7 @@ implied.
 | License | Pending approval | Spec proposes MIT; the license has not been selected and no `LICENSE` file exists. |
 | Docker runtime verification | Not run locally | Containers/Compose/health endpoint were validated by config review, build/lint and the E2E health probe; Docker was unavailable on the audit machine. |
 | Rate limiting | Partial | Better Auth rate limiting is enabled in production for auth endpoints (in-memory, per process). Ordinary application API routes are not individually rate limited; a multi-instance deployment needs shared storage. |
-| Onboarding goals / guided setup | Partial | Sign-up goes to Today; units and timezone are editable in Settings. No optional training-goals field or step-by-step onboarding wizard. |
+| Onboarding goals / guided setup | Partial | A user-set weekly session target is configurable in Settings and shown against completed sessions on Today. There is still no step-by-step onboarding wizard or starter-routine chooser. |
 | Routine preview before saving | Partial | The routine editor shows the structured plan while editing; there is no separate post-build preview step. |
 | Conceptual API endpoints | Deviated intentionally | See section 10 below: check-ins are nested under workouts, progress/context are server-rendered pages, exports use `GET /api/export`. |
 
@@ -51,7 +53,7 @@ Evidence: `app/`, `lib/analytics/`, `lib/context/`, `docs/spec.md`.
 
 - Landing page with concrete value, demo link and sign-up/sign-in: implemented.
 - Demo uses synthetic data only: implemented (`fixtures/workouts.js`, `lib/analytics/sample.ts`, `/demo`).
-- Units and timezone are configurable in Settings (`app/(app)/settings/page.tsx`, `components/settings-form.tsx`); no onboarding wizard, optional training goals or starter-routine chooser during sign-up. Users can create a routine or start an empty workout from Train.
+- Units, timezone and an optional self-set weekly session target are configurable in Settings (`app/(app)/settings/page.tsx`, `components/settings-form.tsx`). The target is compared with completed sessions on Today; there is no onboarding wizard or starter-routine chooser during sign-up. Users can create a routine or start an empty workout from Train.
 - Optional context purpose and explicit consent are explained in the check-in sheet and Settings before/save-with check-in; core tracking works with context ignored or consent withdrawn.
 - No historical data required; empty states guide users without fake scores.
 
@@ -83,6 +85,8 @@ Evidence: `app/`, `lib/analytics/`, `lib/context/`, `docs/spec.md`.
 - Completed workout detail includes "Compared with previous session" per exercise: previous date/session link, estimated 1RM delta, working-set volume delta and working-set count delta, with honest first-session and unsupported-metric labels (`lib/analytics/comparison.ts`, `components/previous-session-comparison.tsx`, `app/(app)/workouts/[id]/page.tsx`; tests in `tests/analytics.test.ts`).
 - Personal records, progress charts and training calendar (`/progress`, `/history`).
 - Progress lets users select exercise and **date range** (all time, 30/90/180/365 days) for charts and session table, and select context factor/outcome with optional routine, logged-position, rep-range and RPE filters (`lib/analytics/ranges.ts`, `lib/analytics/context.ts`, `app/(app)/progress/page.tsx`).
+- Progress also shows catalog-mapped primary/secondary muscle-group set exposure for 12 Monday-based weeks. It excludes incomplete, warm-up, drop/failure and abandoned records, and reports unmapped working sets separately (`lib/analytics/muscle-exposure.ts`, `docs/training-analytics.md`).
+- The Today page can compare current-week completed sessions with an optional 1–14 session target chosen by the user. It is not prescribed, and no readiness score or automatic adjustment is produced (`lib/goals/weekly-session.ts`, `docs/training-goals.md`).
 - Explorer shows sample counts, medians/IQR or descriptive differences, excluded/missing counts, source rows/links, filters and caveats.
 - Observational experiments can be saved and tracked from the Progress page and Experiments tab.
 
@@ -98,6 +102,11 @@ Evidence: `app/`, `lib/analytics/`, `lib/context/`, `docs/spec.md`.
 - Today, Train, History, Progress, Experiments tabs; Settings accessible from the profile area; public landing and demo routes.
 - Mobile bottom navigation and desktop sidebar (`app/(app)/layout.tsx`, `components/app-nav.tsx`; responsive audit and E2E overflow checks).
 - Dark default and light theme via `prefers-color-scheme` tokens in `app/globals.css`.
+
+The Progress page also includes 12-week muscle-group set exposure from existing
+catalog metadata, while Today can show an optional self-set weekly session goal.
+Neither feature creates a readiness score or changes a user's routine. See
+`docs/training-analytics.md` and `docs/training-goals.md`.
 - Charts have accessible table alternatives and labelled headings (`app/(app)/progress/page.tsx`, `components/progress-chart.tsx`).
 
 ## 5. Exercise library and workout logging — Implemented
@@ -169,7 +178,7 @@ Module layout follows the spec with small differences: auth lives in `lib/auth.t
 
 | Spec entity | Implementation |
 | --- | --- |
-| User | `users` (Better Auth) + timezone/units fields |
+| User | `users` (Better Auth) + timezone/units and nullable weekly session goal |
 | ExerciseTemplate | `exercises` (ownerId null for built-in, archivedAt, metric, convention, aliases/equipment/muscles) |
 | Routine / RoutineExercise / RoutineSet | `routines` (folder, archivedAt), `routine_exercises` (position, restSeconds), `routine_sets` (target reps/load/RPE/duration/distance) |
 | Workout | `workouts` (`sourceRoutineId`, `planSnapshot`, timestamps, status, optimistic `version`, `lastMutationId`, user/timezone) |
@@ -221,6 +230,7 @@ Security requirements: every private route checks the server-side session and ow
 | Demo without credentials, synthetic data only | Verified | `/demo` route, `lib/analytics/sample.ts`, `fixtures/workouts.js`, E2E public route overflow check. |
 | Mobile check-in, keyboard navigation, loading/empty/error states, readable charts | Verified | E2E skip link + 320/768 overflow checks, responsive audit at 320/390/768/1024/1440px, chart table alternatives, empty states. |
 | M10 gym-ready mobile logging: apply previous values, rest controls, navigation, offline retry and finish safety | Verified | `e2e/replab.spec.ts` full training journey at 320px covers safe previous-value apply, active rest timer +30s, workout navigation/finish, and existing offline draft recovery/retry. |
+| Local multisource import, null semantics, joined timeline, exercise metrics and relationship explorer | Verified | `tests/multisource.test.ts`; synthetic fixture `fixtures/multisource-sample.json`; browser test exercises dashboard and 320px layout. Private-data reconciliation uses `npm run analytics:local` and never runs in CI. |
 | Export/deletion tested; no secrets or sensitive data in Git/logs | Verified | `tests/privacy.test.ts`, E2E JSON/CSV secret assertions + account deletion; `.env*` ignored, `.env.example` placeholders. |
 | Public repo contains license, demo, setup, testing and deployment docs | Partial | Demo/setup/testing/deployment docs present; license intentionally pending approval. |
 
@@ -249,5 +259,7 @@ npm test
 npm run test:e2e
 ```
 
-Latest recorded run: lint and typecheck clean; 68 Vitest tests passed; 3 Playwright tests
-passed; production build succeeded.
+Latest recorded run (2026-12-20): lint and typecheck clean; 129 Vitest tests passed;
+6 Playwright tests passed against a production build; `npm run build` succeeded.
+`npm run analytics:local` reconciled the private local file to its internal record
+counts; the private file is Git-ignored and is not a test input.

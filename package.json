@@ -16,7 +16,8 @@
     "test:e2e": "npm run build && playwright test",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
-    "preflight": "tsx scripts/preflight.ts --production"
+    "preflight": "tsx scripts/preflight.ts --production",
+    "analytics:local": "tsx scripts/analyze-local-dataset.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",

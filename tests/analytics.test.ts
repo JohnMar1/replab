@@ -36,6 +36,7 @@ import {
   progressRangeStart,
 } from "@/lib/analytics/ranges";
 import { loadSampleWorkouts } from "@/lib/analytics/sample";
+import { buildMuscleExposure } from "@/lib/analytics/muscle-exposure";
 import { filterHistoryWorkouts, normalizeHistoryQuery, sessionsByLocalDate } from "@/lib/workouts/history";
 import type { AnalyticsExercise, AnalyticsSet, AnalyticsWorkout } from "@/lib/analytics/types";
 import type { CheckInFields, ExerciseMetric, ExerciseSnapshot, LoadConvention, SetType } from "@/lib/types";
@@ -81,6 +82,8 @@ function makeExercise(
     exerciseId,
     loggedPosition: overrides.loggedPosition ?? 0,
     snapshot: snap,
+    primaryMuscles: overrides.primaryMuscles,
+    secondaryMuscles: overrides.secondaryMuscles,
     sets,
     restSeconds: null,
     notes: null,
@@ -255,6 +258,117 @@ describe("analytics: e1RM, volume and working-set rules", () => {
     const summary = summarizeSession(workout);
     expect(summary.volumeKg).toBeNull();
     expect(summary.volumeExcludedSets).toBe(2);
+  });
+});
+
+describe("analytics: muscle-group exposure", () => {
+  it("counts completed normal sets with explicit primary/secondary weighting", () => {
+    const workout = makeWorkout({
+      id: "muscle-week",
+      startAt: "2026-12-18T18:00:00.000Z",
+      endAt: "2026-12-18T19:00:00.000Z",
+      exercises: [
+        makeExercise(
+          "bench",
+          BENCH,
+          [
+            makeSet({ id: "bench-1", actualLoadKg: 80, actualReps: 5 }),
+            makeSet({ id: "bench-2", actualLoadKg: 80, actualReps: 5, setIndex: 1 }),
+            makeSet({ id: "bench-warmup", setType: "warmup" }),
+            makeSet({ id: "bench-incomplete", completedAt: null, setIndex: 3 }),
+            makeSet({ id: "bench-drop", setType: "drop", setIndex: 4 }),
+          ],
+          { primaryMuscles: ["Chest"], secondaryMuscles: ["Triceps", "Chest"] },
+        ),
+        makeExercise(
+          "custom-back",
+          snapshot("load", "total", "Custom row"),
+          [makeSet({ id: "row-1", actualLoadKg: 60, actualReps: 8 })],
+          { primaryMuscles: ["Back"], secondaryMuscles: ["Biceps"] },
+        ),
+        makeExercise(
+          "unknown",
+          snapshot("load", "total", "Unmapped lift"),
+          [makeSet({ id: "unknown-1", actualLoadKg: 20, actualReps: 10 })],
+        ),
+      ],
+    });
+
+    const result = buildMuscleExposure([workout], "UTC", {
+      weeks: 12,
+      now: new Date("2026-12-20T12:00:00.000Z"),
+    });
+    const group = (name: string) => result.groups.find((item) => item.name === name)!;
+    expect(result.weeks).toHaveLength(12);
+    expect(group("Chest").primarySetEquivalents).toBe(2);
+    expect(group("Chest").secondarySetEquivalents).toBe(0);
+    expect(group("Triceps").totalSetEquivalents).toBe(1);
+    expect(group("Back").totalSetEquivalents).toBe(1);
+    expect(group("Biceps").totalSetEquivalents).toBe(0.5);
+    expect(group("Chest").sessions).toBe(1);
+    expect(group("Chest").lastTrainedDate).toBe("2026-12-18");
+    expect(result.unmappedWorkingSets).toBe(1);
+  });
+
+  it("does not include abandoned, out-of-window or incomplete sessions", () => {
+    const recent = makeWorkout({
+      id: "recent",
+      startAt: "2026-12-18T18:00:00.000Z",
+      exercises: [
+        makeExercise("bench", BENCH, [makeSet({ actualLoadKg: 80, actualReps: 5 })], {
+          primaryMuscles: ["Chest"],
+        }),
+      ],
+    });
+    const old = makeWorkout({
+      id: "old",
+      startAt: "2026-08-01T18:00:00.000Z",
+      exercises: [
+        makeExercise("bench", BENCH, [makeSet({ actualLoadKg: 80, actualReps: 5 })], {
+          primaryMuscles: ["Chest"],
+        }),
+      ],
+    });
+    const abandoned = makeWorkout({
+      id: "abandoned",
+      status: "abandoned",
+      startAt: "2026-12-19T18:00:00.000Z",
+      exercises: [
+        makeExercise("bench", BENCH, [makeSet({ actualLoadKg: 80, actualReps: 5 })], {
+          primaryMuscles: ["Chest"],
+        }),
+      ],
+    });
+    const result = buildMuscleExposure([recent, old, abandoned], "UTC", {
+      weeks: 12,
+      now: new Date("2026-12-20T12:00:00.000Z"),
+    });
+    expect(result.groups.find((item) => item.name === "Chest")?.totalSetEquivalents).toBe(1);
+  });
+
+  it("uses the current account timezone for historical week grouping", () => {
+    const workout = makeWorkout({
+      id: "timezone-boundary",
+      timezone: "UTC",
+      startAt: "2026-12-20T23:30:00.000Z",
+      exercises: [
+        makeExercise("bench", BENCH, [makeSet({ actualLoadKg: 80, actualReps: 5 })], {
+          primaryMuscles: ["Chest"],
+        }),
+      ],
+    });
+
+    const result = buildMuscleExposure([workout], "Asia/Tokyo", {
+      weeks: 1,
+      now: new Date("2026-12-20T23:45:00.000Z"),
+    });
+
+    expect(result.weeks[0].weekStart).toBe("2026-12-21");
+    expect(result.weeks[0].values.Chest).toBe(1);
+    expect(result.groups.find((item) => item.name === "Chest")).toMatchObject({
+      totalSetEquivalents: 1,
+      lastTrainedDate: "2026-12-21",
+    });
   });
 });
 

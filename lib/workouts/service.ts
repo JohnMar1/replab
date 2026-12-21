@@ -60,6 +60,7 @@ export interface WorkoutDetail {
   title: string;
   status: "active" | "completed" | "abandoned";
   sourceRoutineId: string | null;
+  sourceIntegrationId: string | null;
   planSnapshot: WorkoutPlanSnapshot | null;
   startAt: string;
   endAt: string | null;
@@ -154,6 +155,7 @@ export async function getWorkoutDetail(
     title: workout.title,
     status: workout.status,
     sourceRoutineId: workout.sourceRoutineId,
+    sourceIntegrationId: workout.sourceIntegrationId,
     planSnapshot: workout.planSnapshot ?? null,
     startAt: workout.startAt.toISOString(),
     endAt: workout.endAt ? workout.endAt.toISOString() : null,
@@ -423,12 +425,19 @@ async function saveWorkoutState(
   }
   const expectedStatus = mode === "active" ? "active" : "completed";
   const [current] = await db
-    .select({ status: workouts.status })
+    .select({ status: workouts.status, sourceIntegrationId: workouts.sourceIntegrationId })
     .from(workouts)
     .where(and(eq(workouts.id, workoutId), eq(workouts.userId, userId)))
     .limit(1);
   if (!current) {
     return { ok: false, code: "not_found", error: "Workout not found." };
+  }
+  if (current.sourceIntegrationId) {
+    return {
+      ok: false,
+      code: "validation",
+      error: "Hevy-imported workouts are read-only. Add or edit RepLab context separately.",
+    };
   }
   if (current.status !== expectedStatus) {
     if (mode === "completed") {
@@ -665,11 +674,11 @@ export async function deleteWorkout(
   return db.transaction(async (tx) => {
     const tdb = tx as unknown as AppDb;
     const [owned] = await tdb
-      .select({ id: workouts.id })
+      .select({ id: workouts.id, sourceIntegrationId: workouts.sourceIntegrationId })
       .from(workouts)
       .where(and(eq(workouts.id, workoutId), eq(workouts.userId, userId)))
       .limit(1);
-    if (!owned) return false;
+    if (!owned || owned.sourceIntegrationId) return false;
     await tdb
       .delete(checkIns)
       .where(and(eq(checkIns.userId, userId), eq(checkIns.workoutId, workoutId)));

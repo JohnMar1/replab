@@ -237,6 +237,10 @@ describe("privacy exports and optional context consent", () => {
   });
 
   it("builds a versioned, user-scoped JSON and CSV export without auth secrets", async () => {
+    await handle.db
+      .update(users)
+      .set({ weeklySessionGoal: 4 })
+      .where(eq(users.id, alice.id));
     const aliceRoutineId = await createRoutine(handle.db, alice.id, routinePlan());
     const aliceWorkoutId = await createCompletedWorkout(handle, alice, {
       title: "Alice bench",
@@ -267,6 +271,7 @@ describe("privacy exports and optional context consent", () => {
       email: "alice@example.com",
       timezone: "UTC",
       units: "kg",
+      weeklySessionGoal: 4,
     });
     expect(bundle.counts).toEqual({
       routines: 1,

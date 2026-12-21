@@ -13,7 +13,13 @@ export function SettingsForm({
   user,
   timezones,
 }: {
-  user: { name: string; email: string; units: Units; timezone: string };
+  user: {
+    name: string;
+    email: string;
+    units: Units;
+    timezone: string;
+    weeklySessionGoal: number | null;
+  };
   timezones: string[];
 }) {
   const [state, formAction, pending] = useActionState(updatePreferencesAction, initialState);
@@ -52,6 +58,25 @@ export function SettingsForm({
             <option value="kg">Kilograms (kg)</option>
             <option value="lb">Pounds (lb)</option>
           </select>
+        </label>
+
+        <label className="field-label">
+          Weekly session goal <span className="text-muted">(optional)</span>
+          <select
+            className="field-input"
+            name="weeklySessionGoal"
+            defaultValue={user.weeklySessionGoal?.toString() ?? ""}
+          >
+            <option value="">No goal</option>
+            {Array.from({ length: 14 }, (_, index) => index + 1).map((count) => (
+              <option key={count} value={count}>
+                {count} session{count === 1 ? "" : "s"} per week
+              </option>
+            ))}
+          </select>
+          <span className="text-xs font-normal leading-relaxed text-muted">
+            A personal tracking target only. RepLab does not prescribe a training frequency.
+          </span>
         </label>
 
         <label className="field-label">

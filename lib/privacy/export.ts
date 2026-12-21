@@ -20,6 +20,7 @@ export interface ExportUser {
   email: string;
   timezone: string;
   units: Units;
+  weeklySessionGoal: number | null;
   createdAt: string;
   updatedAt: string;
 }
